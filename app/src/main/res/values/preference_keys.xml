@@ -23,6 +23,12 @@
     <string translatable="false" name="pref_color_code_opacity">pref_color_code_opacity</string>
     <string translatable="false" name="pref_comment_display">pref_comment_display</string>
     <string translatable="false" name="pref_custom_tab">pref_custom_tab</string>
+    <string translatable="false" name="pref_swipe_back">pref_swipe_back</string>
+    <string translatable="false" name="pref_app_links">pref_app_links</string>
+    <string translatable="false" name="pref_nav_position">pref_nav_position</string>
+    <string translatable="false" name="pref_tap_collapse">pref_tap_collapse</string>
+    <string translatable="false" name="pref_back_to_comments">pref_back_to_comments</string>
+    <string translatable="false" name="pref_article_button">pref_article_button</string>
     <string translatable="false" name="pref_external">pref_external</string>
     <string translatable="false" name="pref_font">pref_font</string>
     <string translatable="false" name="pref_highlight_updated">pref_highlight_updated</string>

@@ -32,7 +32,9 @@ import androidx.core.content.withStyledAttributes
 import androidx.core.view.isGone
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.appbar.AppBarLayout
 import com.growse.android.io.github.hidroh.materialistic.R
 import com.growse.android.io.github.hidroh.materialistic.accounts.UserServices
 import com.growse.android.io.github.hidroh.materialistic.data.Item
@@ -121,6 +123,38 @@ abstract class ItemRecyclerViewAdapter<VH : ItemRecyclerViewAdapter.ItemViewHold
   }
 
   open fun lockBinding(lock: IntArray?) {}
+
+  /** Position of the top-level comment above [item], or -1 if this adapter has no threads. */
+  protected open fun getThreadTopPosition(item: Item): Int = -1
+
+  private fun flashTarget(recyclerView: RecyclerView, position: Int) {
+    recyclerView.post {
+      recyclerView.findViewHolderForAdapterPosition(position)?.itemView?.let {
+        AppUtils.flashOutline(it)
+      }
+    }
+  }
+
+  private fun scrollToThreadTop(item: Item) {
+    val recyclerView = recyclerView ?: return
+    val position = getThreadTopPosition(item)
+    if (position < 0) {
+      return
+    }
+    if (position == 0) {
+      // the list closes any gap above its first item, so bring the app bar back down instead
+      recyclerView.rootView.findViewById<AppBarLayout>(R.id.appbar)?.setExpanded(true, true)
+      recyclerView.scrollToPosition(0)
+      flashTarget(recyclerView, 0)
+      return
+    }
+    // the list runs under the status bar once the app bar scrolls away; keep the header below it
+    (recyclerView.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(
+        position,
+        AppUtils.statusBarOverlap(recyclerView),
+    )
+    flashTarget(recyclerView, position)
+  }
 
   protected abstract fun getItem(position: Int): Item?
 
@@ -256,6 +290,10 @@ abstract class ItemRecyclerViewAdapter<VH : ItemRecyclerViewAdapter.ItemViewHold
       popupMenu
           .create(context, holder.moreButton, Gravity.NO_GRAVITY)
           .inflate(R.menu.menu_contextual_comment)
+          .setMenuItemVisible(
+              R.id.menu_contextual_thread_top,
+              item.level > 1 && getThreadTopPosition(item) >= 0,
+          )
           .setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
               R.id.menu_contextual_vote ->
@@ -275,6 +313,7 @@ abstract class ItemRecyclerViewAdapter<VH : ItemRecyclerViewAdapter.ItemViewHold
                       if (item.isStoryType) item.displayedTitle else null,
                       if (item.isStoryType) item.url else item.displayedText?.toString(),
                   )
+              R.id.menu_contextual_thread_top -> scrollToThreadTop(item)
               else -> return@setOnMenuItemClickListener false
             }
             true

@@ -171,6 +171,7 @@ abstract class BaseListActivity : DrawerActivity(), MultiPaneListener {
       tabLayout.visibility = View.GONE
       viewPager = findViewById(R.id.content)
       viewPager.visibility = View.GONE
+      viewPager.swipeBackEnabled = Preferences.swipeBackEnabled(this)
       replyButton = findViewById(R.id.reply_button)
       navButton = findViewById(R.id.navigation_button)
       navButton.setNavigable { direction ->
@@ -205,6 +206,7 @@ abstract class BaseListActivity : DrawerActivity(), MultiPaneListener {
         R.string.pref_external,
         R.string.pref_story_display,
         R.string.pref_multi_window,
+        R.string.pref_swipe_back,
     )
   }
 
@@ -436,6 +438,10 @@ abstract class BaseListActivity : DrawerActivity(), MultiPaneListener {
       R.string.pref_external -> externalBrowser = Preferences.externalBrowserEnabled(this)
       R.string.pref_story_display -> storyViewMode = Preferences.getDefaultStoryView(this)
       R.string.pref_multi_window -> multiWindowEnabled = Preferences.multiWindowEnabled(this)
+      R.string.pref_swipe_back ->
+          if (isMultiPane) {
+            viewPager.swipeBackEnabled = Preferences.swipeBackEnabled(this)
+          }
       R.string.pref_navigation -> {
         val enabled = Preferences.navigationEnabled(this)
         if (!enabled) {

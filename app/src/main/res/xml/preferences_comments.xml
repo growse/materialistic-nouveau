@@ -64,6 +64,13 @@
         android:title="@string/pref_thread_indicator_title"
         android:defaultValue="true" />
 
+    <androidx.preference.SwitchPreferenceCompat
+        app:iconSpaceReserved="false"
+        android:key="@string/pref_tap_collapse"
+        android:title="@string/pref_tap_collapse_title"
+        android:summary="@string/pref_tap_collapse_summary"
+        android:defaultValue="false" />
+
     <androidx.preference.PreferenceCategory
         android:summary="@string/pref_navigation_title"
         style="@style/Preference.Category.Hint">
@@ -79,6 +86,16 @@
             android:key="@string/pref_navigation"
             android:title="@string/pref_navigation_title"
             android:defaultValue="false" />
+
+        <androidx.preference.DropDownPreference
+            app:iconSpaceReserved="false"
+            android:key="@string/pref_nav_position"
+            android:title="@string/pref_nav_position_title"
+            android:dependency="@string/pref_navigation"
+            app:useSimpleSummaryProvider="true"
+            android:defaultValue="@string/pref_nav_position_value_center"
+            app:entries="@array/pref_nav_position_options"
+            app:entryValues="@array/pref_nav_position_values" />
 
         <androidx.preference.SwitchPreferenceCompat
             app:iconSpaceReserved="false"

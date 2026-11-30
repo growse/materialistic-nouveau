@@ -27,6 +27,12 @@
     <string name="filter_title_item">Materialistic</string>
     <string name="open_drawer">Open drawer</string>
     <string name="close_drawer">Close drawer</string>
+    <string name="thread_top">Top of thread</string>
+    <string name="hidden_count">+%d</string>
+    <plurals name="hidden_count_description">
+        <item quantity="one">%d reply hidden</item>
+        <item quantity="other">%d replies hidden</item>
+    </plurals>
     <string name="view_in_browser">View in external browser</string>
     <string name="share">Share</string>
     <string name="title_activity_about">About</string>
@@ -66,6 +72,20 @@
     <string name="pref_highlight_updated_summary">Show changes from last refresh</string>
     <string name="pref_custom_tab_title">Use custom tabs</string>
     <string name="pref_custom_tab_summary">Open a browser tab instead of full browser</string>
+    <string name="pref_swipe_back_title">Swipe back from the article</string>
+    <string name="pref_app_links_title">Open links in their apps</string>
+    <string name="pref_nav_position_title">Navigation button position</string>
+    <string name="nav_position_center">Bottom centre</string>
+    <string name="nav_position_right">Bottom right, under reply</string>
+    <string name="pref_tap_collapse_title">Tap a comment to hide its replies</string>
+    <string name="pref_tap_collapse_summary">Off shows a toggle under each comment instead</string>
+    <string name="pref_back_to_comments_title">Back from the article shows the comments</string>
+    <string name="pref_back_to_comments_summary">Off leaves the story instead</string>
+    <string name="pref_article_button_title">Article page button</string>
+    <string name="article_button_fullscreen">Full screen</string>
+    <string name="article_button_browser">Open in browser</string>
+    <string name="pref_app_links_summary">Let apps such as YouTube or X open their own links instead of the browser</string>
+    <string name="pref_swipe_back_summary">Off leaves sideways swipes on the article to the page, for panning</string>
     <string name="pref_story_display_title">Default open</string>
     <string name="pref_theme_title">Theme</string>
     <string name="pref_daynight_title">Auto day-night mode</string>
@@ -134,6 +154,7 @@
         <item quantity="other">%1$s Comments</item>
     </plurals>
     <string name="article">Article</string>
+    <string name="article_external">Article ↗</string>
     <string name="reset_settings">Reset all settings</string>
     <string name="reset_settings_confirm">Reset all your preferences to app defaults?</string>
     <string name="last_updated">Last updated %1$s</string>
@@ -183,6 +204,7 @@
     <string name="help_navigate_down">Swipe \u2193: go to next comment</string>
     <string name="help_navigate_right">Swipe \u2192: expand &amp; go to 1st reply</string>
     <string name="help_navigate_left">Swipe \u2190: go back to parent</string>
+    <string name="help_navigate_thread_top">Double tap: go to top of thread</string>
     <string name="help_navigate_move">Long press to drag navigation button to new position</string>
     <string name="readability">Readability</string>
     <string name="text_size_extra_small">Extra small</string>
@@ -306,7 +328,7 @@
     <string name="hn_link">Hacker News link</string>
     <string name="article_link">Article link</string>
     <string name="hint_drag">Drag to reposition</string>
-    <string name="hint_nav_short">Swipe \u2191 \u2193 \u2192 \u2190 to navigate\nLong press to reposition</string>
+    <string name="hint_nav_short">Swipe \u2191 \u2193 \u2192 \u2190 to navigate\nDouble tap for top of thread\nLong press to reposition</string>
     <string name="konami">You got the Konami code! Give me 5 stars?</string>
     <string name="end_of_thread">End of thread</string>
     <string name="save_draft">Save draft</string>
