@@ -107,13 +107,26 @@ class SinglePageItemRecyclerViewAdapter(
                 return super.getSwipeDirs(recyclerView, viewHolder)
               }
 
-              override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-                val position = viewHolder.absoluteAdapterPosition
-                val item = getItem(position)
-                if (item != null) {
-                  notifyItemChanged(position)
-                  toggleKids(item)
+              // A row never swipes away: it springs back, and toggles if let go past the mark.
+              // Swiped away, ItemTouchHelper held it aside until the item animator went idle,
+              // so it could stay stuck there.
+              private var toggleOnRelease: RecyclerView.ViewHolder? = null
+
+              override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
+
+              override fun getSwipeEscapeVelocity(defaultValue: Float): Float = Float.MAX_VALUE
+
+              override fun onSelectedChanged(
+                  viewHolder: RecyclerView.ViewHolder?,
+                  actionState: Int,
+              ) {
+                super.onSelectedChanged(viewHolder, actionState)
+                if (actionState != ItemTouchHelper.ACTION_STATE_IDLE) {
+                  return
                 }
+                val released = toggleOnRelease ?: return
+                toggleOnRelease = null
+                getItem(released.absoluteAdapterPosition)?.let { toggleKids(it) }
               }
 
               override fun onChildDraw(
@@ -125,7 +138,10 @@ class SinglePageItemRecyclerViewAdapter(
                   actionState: Int,
                   isCurrentlyActive: Boolean,
               ) {
-                val swipeWidth = viewHolder.itemView.width * getSwipeThreshold(viewHolder)
+                val swipeWidth = viewHolder.itemView.width * TOGGLE_DRAG_FRACTION
+                if (isCurrentlyActive) {
+                  toggleOnRelease = if (dX >= swipeWidth) viewHolder else null
+                }
                 super.onChildDraw(
                     c,
                     recyclerView,
@@ -137,9 +153,8 @@ class SinglePageItemRecyclerViewAdapter(
                 )
               }
 
-              override fun getSwipeThreshold(viewHolder: RecyclerView.ViewHolder): Float {
-                return 0.1f
-              }
+              override fun getSwipeThreshold(viewHolder: RecyclerView.ViewHolder): Float =
+                  Float.MAX_VALUE
             },
         )
     itemTouchHelper!!.attachToRecyclerView(recyclerView)
@@ -602,6 +617,8 @@ class SinglePageItemRecyclerViewAdapter(
   }
 
   companion object {
+    // how far a row is dragged to toggle its replies, as a share of its width
+    private const val TOGGLE_DRAG_FRACTION = 0.1f
     private const val VIEW_TYPE_FOOTER = -1
   }
 }

@@ -69,17 +69,6 @@ class ThreadSlideAnimator : SimpleItemAnimator() {
     return true
   }
 
-  /**
-   * A row swiped aside to toggle its replies gets a fresh holder: ItemTouchHelper only puts a
-   * swiped view back once it leaves the list, so updating it in place left it stuck aside.
-   */
-  override fun canReuseUpdatedViewHolder(
-      viewHolder: RecyclerView.ViewHolder,
-      payloads: MutableList<Any>,
-  ): Boolean =
-      viewHolder.itemView.translationX == 0f &&
-          super.canReuseUpdatedViewHolder(viewHolder, payloads)
-
   override fun animateChange(
       oldHolder: RecyclerView.ViewHolder,
       newHolder: RecyclerView.ViewHolder?,
@@ -90,7 +79,6 @@ class ThreadSlideAnimator : SimpleItemAnimator() {
   ): Boolean {
     dispatchChangeFinished(oldHolder, true)
     if (newHolder != null && newHolder !== oldHolder) {
-      newHolder.itemView.translationX = 0f // a recycled view may still be swiped aside
       dispatchChangeFinished(newHolder, false)
     }
     return false
