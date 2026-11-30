@@ -15,6 +15,7 @@
  */
 package com.growse.android.io.github.hidroh.materialistic.widget
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -24,8 +25,21 @@ class ViewPager @JvmOverloads constructor(context: Context, attrs: AttributeSet?
     ViewPager(context, attrs) {
   private var swipeEnabled = true
 
+  /**
+   * Off: only the first page (the comments) swipes; later pages leave sideways drags to content.
+   */
+  var swipeBackEnabled = true
+
+  private val canSwipe: Boolean
+    get() = swipeEnabled && (swipeBackEnabled || currentItem == 0)
+
   override fun onInterceptTouchEvent(ev: MotionEvent?): Boolean {
-    return swipeEnabled && super.onInterceptTouchEvent(ev)
+    return canSwipe && super.onInterceptTouchEvent(ev)
+  }
+
+  @SuppressLint("ClickableViewAccessibility")
+  override fun onTouchEvent(ev: MotionEvent?): Boolean {
+    return canSwipe && super.onTouchEvent(ev)
   }
 
   fun setSwipeEnabled(enabled: Boolean) {

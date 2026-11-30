@@ -15,20 +15,28 @@
  */
 package com.growse.android.io.github.hidroh.materialistic.item
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.TypedArray
 import android.graphics.Canvas
 import android.os.Parcel
 import android.os.Parcelable
+import android.text.Spanned
+import android.text.style.ClickableSpan
+import android.view.GestureDetector
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.collection.LongSparseArray
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.growse.android.io.github.hidroh.materialistic.R
 import com.growse.android.io.github.hidroh.materialistic.accounts.UserServices
 import com.growse.android.io.github.hidroh.materialistic.data.Item
 import com.growse.android.io.github.hidroh.materialistic.data.ItemManager
+import com.growse.android.io.github.hidroh.materialistic.settings.Preferences
 import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.colorCodeEnabled
 import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.colorCodeOpacity
 import com.growse.android.io.github.hidroh.materialistic.ui.AlertDialogBuilder
@@ -67,6 +75,7 @@ class SinglePageItemRecyclerViewAdapter(
   private var itemTouchHelper: ItemTouchHelper? = null
   private var lock: IntArray? = null
   private var colorOpacity = 100
+  private var tapToCollapse = false
 
   override fun attach(context: Context, recyclerView: RecyclerView) {
     super.attach(context, recyclerView)
@@ -204,6 +213,7 @@ class SinglePageItemRecyclerViewAdapter(
   }
 
   override fun initDisplayOptions(context: Context) {
+    tapToCollapse = Preferences.tapToCollapseEnabled(context)
     colorCoded = colorCodeEnabled(context)
     colorOpacity = colorCodeOpacity(context)
     super.initDisplayOptions(context)
@@ -247,7 +257,19 @@ class SinglePageItemRecyclerViewAdapter(
           } else {
             expand(item, callback)
           }
+
+      Navigable.DIRECTION_THREAD_TOP -> setSelectedPosition(getThreadTopPosition(item), callback)
     }
+  }
+
+  override fun getThreadTopPosition(item: Item): Int {
+    var top = item
+    while (top.level > 1) {
+      // stop at a parent that isn't listed
+      val index = state.indexOf(top.getNeighbour(Navigable.DIRECTION_LEFT))
+      top = (if (index >= 0) state.get(index) else null) ?: break
+    }
+    return state.indexOf(top)
   }
 
   override fun getItem(position: Int): Item? {
@@ -267,7 +289,12 @@ class SinglePageItemRecyclerViewAdapter(
 
   override fun clear(holder: ToggleItemViewHolder) {
     super.clear(holder)
+    holder.hiddenCount!!.visibility = View.GONE
     holder.toggleButton!!.visibility = View.GONE
+    holder.itemView.setOnClickListener(null)
+    holder.itemView.isClickable = false
+    holder.postedTextView.setOnTouchListener(null)
+    holder.contentTextView.setOnTouchListener(null)
   }
 
   override fun bind(holder: ToggleItemViewHolder, item: Item) {
@@ -299,7 +326,7 @@ class SinglePageItemRecyclerViewAdapter(
   }
 
   private fun bindKids(holder: ToggleItemViewHolder, item: Item) {
-    holder.toggleButton!!.visibility = View.GONE
+    holder.hiddenCount!!.visibility = View.GONE
     if (item.kidCount == 0) {
       return
     }
@@ -321,26 +348,79 @@ class SinglePageItemRecyclerViewAdapter(
   }
 
   private fun bindToggle(holder: ToggleItemViewHolder, item: Item, expanded: Boolean) {
-    changeToggleState(holder, item, expanded)
-    holder.toggleButton!!.visibility = View.VISIBLE
-    holder.toggleButton!!.setOnClickListener {
-      changeToggleState(holder, item, !state.isExpanded(item))
-      toggleKids(item)
+    if (!tapToCollapse) {
+      // a toggle row under the comment, as before tapping the comment could
+      holder.hiddenCount!!.visibility = View.GONE
+      holder.toggle!!.text =
+          context!!
+              .resources
+              .getQuantityString(R.plurals.comments_count, item.kidCount, item.kidCount)
+      holder.toggle!!.setCompoundDrawablesWithIntrinsicBounds(
+          0,
+          0,
+          if (expanded) R.drawable.ic_expand_less_white_24dp
+          else R.drawable.ic_expand_more_white_24dp,
+          0,
+      )
+      holder.toggleButton!!.visibility = View.VISIBLE
+      holder.toggleButton!!.setOnClickListener { toggleKids(item) }
+      return
+    }
+    holder.hiddenCount!!.apply {
+      // a reply about to expand by itself would otherwise flash its pill for a frame
+      isVisible = !expanded && !(autoExpand && !item.isCollapsed)
+      val count = countReplies(item)
+      text = context.getString(R.string.hidden_count, count)
+      contentDescription =
+          resources.getQuantityString(R.plurals.hidden_count_description, count, count)
+    }
+    // tapping anywhere on the comment, bar its links, toggles its replies
+    val toggle = { toggleKids(item) }
+    holder.itemView.setOnClickListener { toggle() }
+    holder.contentView.setOnClickListener { toggle() }
+    toggleOnTap(holder.postedTextView, toggle)
+    toggleOnTap(holder.contentTextView, toggle)
+  }
+
+  /** Every reply under [item], as far as they have loaded. */
+  private fun countReplies(item: Item): Int =
+      // kidCount first: reading kidItems of a reply that hasn't loaded caches it as having none
+      item.kidItems.sumOf { 1 + if (it.kidCount > 0) countReplies(it) else 0 }
+
+  /**
+   * Runs [onTap] on a single tap of [view] that isn't on a link or ending a selection. A click
+   * listener won't do: selectable text takes focus on the first tap instead of clicking. The
+   * detector only watches, so selection, long press and links behave as before.
+   */
+  // accessibility clicks go through the row's own click listener; this only watches touches
+  @SuppressLint("ClickableViewAccessibility")
+  private fun toggleOnTap(view: TextView, onTap: () -> Unit) {
+    val detector =
+        GestureDetector(
+            view.context,
+            object : GestureDetector.SimpleOnGestureListener() {
+              override fun onDown(e: MotionEvent): Boolean = true
+
+              override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                if (!view.hasSelection() && !isLinkAt(view, e.x, e.y)) {
+                  onTap()
+                }
+                return true
+              }
+            },
+        )
+    view.setOnTouchListener { _, event ->
+      detector.onTouchEvent(event)
+      false
     }
   }
 
-  private fun changeToggleState(holder: ToggleItemViewHolder, item: Item, expanded: Boolean) {
-    holder.toggle!!.text =
-        context!!
-            .resources
-            .getQuantityString(R.plurals.comments_count, item.kidCount, item.kidCount)
-    holder.toggle!!.setCompoundDrawablesWithIntrinsicBounds(
-        0,
-        0,
-        if (expanded) R.drawable.ic_expand_less_white_24dp
-        else R.drawable.ic_expand_more_white_24dp,
-        0,
-    )
+  private fun isLinkAt(view: TextView, x: Float, y: Float): Boolean {
+    val layout = view.layout ?: return false
+    val text = view.text as? Spanned ?: return false
+    val line = layout.getLineForVertical((y - view.totalPaddingTop + view.scrollY).toInt())
+    val offset = layout.getOffsetForHorizontal(line, x - view.totalPaddingLeft + view.scrollX)
+    return text.getSpans(offset, offset, ClickableSpan::class.java).isNotEmpty()
   }
 
   private fun expand(item: Item, callback: PositionCallback? = null) {

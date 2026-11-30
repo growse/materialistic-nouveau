@@ -64,6 +64,26 @@
     <string name="pref_comment_display_value_collapsed" translatable="false">collapsed</string>
 
     <!-- Story display -->
+    <string-array name="pref_nav_position_options">
+        <item>@string/nav_position_center</item>
+        <item>@string/nav_position_right</item>
+    </string-array>
+    <string-array name="pref_nav_position_values">
+        <item>@string/pref_nav_position_value_center</item>
+        <item>@string/pref_nav_position_value_right</item>
+    </string-array>
+    <string name="pref_nav_position_value_center" translatable="false">center</string>
+    <string name="pref_nav_position_value_right" translatable="false">right</string>
+    <string-array name="pref_article_button_options">
+        <item>@string/article_button_fullscreen</item>
+        <item>@string/article_button_browser</item>
+    </string-array>
+    <string-array name="pref_article_button_values">
+        <item>@string/pref_article_button_value_fullscreen</item>
+        <item>@string/pref_article_button_value_browser</item>
+    </string-array>
+    <string name="pref_article_button_value_fullscreen" translatable="false">fullscreen</string>
+    <string name="pref_article_button_value_browser" translatable="false">browser</string>
     <string-array name="pref_story_display_options">
         <item>@string/story_display_comments</item>
         <item>@string/story_display_article</item>
