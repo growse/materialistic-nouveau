@@ -21,7 +21,6 @@ import android.util.Log
 import com.growse.android.io.github.hidroh.materialistic.BuildConfig
 import com.growse.android.io.github.hidroh.materialistic.data.AlgoliaClient
 import com.growse.android.io.github.hidroh.materialistic.data.HackerNewsClient
-import com.growse.android.io.github.hidroh.materialistic.data.ReadabilityClient
 import com.growse.android.io.github.hidroh.materialistic.data.RestServiceFactory
 import com.growse.android.io.github.hidroh.materialistic.util.AppUtils
 import dagger.Module
@@ -141,7 +140,6 @@ internal class NetworkModule {
         val maxAge24h = CacheControl.Builder().maxAge(24, TimeUnit.HOURS).build().toString()
         CACHE_ENABLED_HOSTS[HackerNewsClient.HOST] = maxAge30m
         CACHE_ENABLED_HOSTS[AlgoliaClient.HOST] = maxAge30m
-        CACHE_ENABLED_HOSTS[ReadabilityClient.HOST] = maxAge24h
       }
     }
   }
