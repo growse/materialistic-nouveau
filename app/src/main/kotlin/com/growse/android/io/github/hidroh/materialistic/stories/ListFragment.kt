@@ -94,6 +94,7 @@ class ListFragment : BaseListFragment() {
   private var refreshCallback: RefreshCallback? = null
   private var filter: String = ""
   private var cacheMode = ItemManager.MODE_DEFAULT
+  private var listGeneration = 0
 
   interface RefreshCallback {
     fun onRefreshed()
@@ -130,6 +131,8 @@ class ListFragment : BaseListFragment() {
     errorView = view.findViewById(R.id.empty)
     emptyView = view.findViewById(R.id.empty_search)
     recyclerView = view.findViewById(R.id.recycler_view)
+    // rows only ever cross-faded, ghosting a story over its placeholder as it loaded
+    recyclerView.itemAnimator = null
     swipeRefreshLayout = view.findViewById(R.id.swipe_layout)
     swipeRefreshLayout.setColorSchemeResources(R.color.white)
     swipeRefreshLayout.setProgressBackgroundColorSchemeResource(
@@ -210,9 +213,21 @@ class ListFragment : BaseListFragment() {
       if (itemLists == null) {
         return@observe
       }
-      itemLists.first?.let { onItemsLoaded(it) }
-      // a null current list means the fetch failed, which onItemsLoaded reports
-      onItemsLoaded(itemLists.second)
+      // the list (or a refresh) shows once its first screenful has loaded, all at once
+      val generation = ++listGeneration
+      val current = itemLists.second
+      adapter.prefetch(
+          current?.filterNotNull().orEmpty(),
+          PREFETCH_COUNT,
+          PREFETCH_BUDGET_MILLIS,
+      ) {
+        if (generation != listGeneration || view == null) {
+          return@prefetch
+        }
+        itemLists.first?.let { onItemsLoaded(it) }
+        // a null current list means the fetch failed, which onItemsLoaded reports
+        onItemsLoaded(current)
+      }
     }
   }
 
@@ -275,5 +290,7 @@ class ListFragment : BaseListFragment() {
     val EXTRA_FILTER: String = ListFragment::class.java.name + ".EXTRA_FILTER"
     private const val STATE_FILTER = "state:filter"
     private const val STATE_CACHE_MODE = "state:cacheMode"
+    private const val PREFETCH_COUNT = 20
+    private const val PREFETCH_BUDGET_MILLIS = 3000L
   }
 }

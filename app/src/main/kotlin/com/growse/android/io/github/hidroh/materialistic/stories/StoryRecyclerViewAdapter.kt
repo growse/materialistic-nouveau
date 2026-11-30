@@ -20,6 +20,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.MenuItem
@@ -93,8 +95,9 @@ class StoryRecyclerViewAdapter(
           return o1.rank - o2.rank
         }
 
+        // a refreshed list brings new objects for the same stories: rebind those rows
         override fun areContentsTheSame(item1: Item, item2: Item): Boolean {
-          return areItemsTheSame(item1, item2) && item1.localRevision == item2.localRevision
+          return item1 === item2
         }
 
         override fun areItemsTheSame(item1: Item, item2: Item): Boolean {
@@ -252,6 +255,7 @@ class StoryRecyclerViewAdapter(
       holder.animateVote(getItem(position)!!.score)
     } else {
       super.onBindViewHolder(holder, position, payloads)
+      loadAhead(position)
     }
   }
 
@@ -283,12 +287,67 @@ class StoryRecyclerViewAdapter(
     this.updateListener = updateListener
   }
 
+  /** Shows [newItems], updating rows in place rather than emptying the list and refilling it. */
   fun setItems(newItems: List<Item>) {
     setUpdated(newItems)
-    items.beginBatchedUpdates()
-    items.clear()
-    newItems.forEach { items.add(it) }
-    items.endBatchedUpdates()
+    items.replaceAll(newItems)
+  }
+
+  /**
+   * Loads the first [count] of [stories] that aren't loaded yet, then calls [onDone] once they are
+   * all back or [budgetMillis] has passed, so the list can show a screenful complete instead of
+   * rows filling in and growing one by one. Any still loading then fill in as they arrive.
+   */
+  fun prefetch(stories: List<Item>, count: Int, budgetMillis: Long, onDone: () -> Unit) {
+    val pending = stories.take(count).filter { !isItemAvailable(it) && it.localRevision != 0 }
+    var remaining = pending.size
+    var finished = false
+    val handler = Handler(Looper.getMainLooper())
+    val finish = Runnable {
+      if (!finished) {
+        finished = true
+        onDone()
+      }
+    }
+    if (remaining == 0) {
+      finish.run()
+      return
+    }
+    handler.postDelayed(finish, budgetMillis)
+    for (story in pending) {
+      story.localRevision = 0 // loading
+      itemManager.getItem(
+          story.id,
+          itemCacheMode,
+          object : ResponseListener<Item?> {
+            override fun onResponse(response: Item?) {
+              if (response != null) story.populate(response) else story.localRevision = -1
+              settle()
+            }
+
+            override fun onError(errorMessage: String?) {
+              story.localRevision = -1 // lets the row try again as it binds
+              settle()
+            }
+
+            private fun settle() {
+              onItemLoaded(story) // shown already if the budget ran out
+              if (--remaining == 0) {
+                handler.removeCallbacks(finish)
+                finish.run()
+              }
+            }
+          },
+      )
+    }
+  }
+
+  /** Starts loading the stories just below [position], so they're ready as they scroll in. */
+  private fun loadAhead(position: Int) {
+    for (ahead in position + 1..minOf(position + LOAD_AHEAD, items.size() - 1)) {
+      val story = getItem(ahead) ?: continue
+      if (!isItemAvailable(story)) loadItem(ahead)
+    }
   }
 
   fun setHighlightUpdated(highlightUpdated: Boolean) {
@@ -672,5 +731,6 @@ class StoryRecyclerViewAdapter(
   companion object {
     private const val STATE_SHOW_ALL = "state:showAll"
     private const val STATE_USERNAME = "state:username"
+    private const val LOAD_AHEAD = 25
   }
 }
