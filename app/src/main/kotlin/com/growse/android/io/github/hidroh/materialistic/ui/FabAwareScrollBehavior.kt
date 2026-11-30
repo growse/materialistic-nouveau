@@ -16,6 +16,7 @@
 package com.growse.android.io.github.hidroh.materialistic.ui
 
 import android.content.Context
+import android.graphics.Rect
 import android.util.AttributeSet
 import android.view.View
 import androidx.coordinatorlayout.widget.CoordinatorLayout
@@ -32,6 +33,18 @@ class FabAwareScrollBehavior(context: Context, attrs: AttributeSet?) :
   ): Boolean {
     return super.layoutDependsOn(parent, child, dependency) || dependency is FloatingActionButton
   }
+
+  /**
+   * Leaves the app bar where the reader put it when a view below asks to be shown whole. The
+   * article WebView asks as a tap focuses it, and a comment's text as it regains focus; the app bar
+   * answered by collapsing, though nothing had scrolled.
+   */
+  override fun onRequestChildRectangleOnScreen(
+      coordinatorLayout: CoordinatorLayout,
+      child: View,
+      rectangle: Rect,
+      immediate: Boolean,
+  ): Boolean = false
 
   override fun onStartNestedScroll(
       coordinatorLayout: CoordinatorLayout,

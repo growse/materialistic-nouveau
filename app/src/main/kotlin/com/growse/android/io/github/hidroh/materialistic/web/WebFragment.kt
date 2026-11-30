@@ -22,7 +22,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -38,14 +40,17 @@ import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.Toast
 import android.widget.ViewSwitcher
 import androidx.annotation.StyleRes
+import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import androidx.core.os.BundleCompat
-import androidx.core.widget.NestedScrollView
+import androidx.core.view.isVisible
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.growse.android.io.github.hidroh.materialistic.R
 import com.growse.android.io.github.hidroh.materialistic.data.HackerNewsClient
@@ -61,7 +66,6 @@ import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.Th
 import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.Theme.resolvePreferredReadabilityTextSize
 import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.getReadabilityLineHeight
 import com.growse.android.io.github.hidroh.materialistic.ui.KeyDelegate.BackInterceptor
-import com.growse.android.io.github.hidroh.materialistic.ui.KeyDelegate.NestedScrollViewHelper
 import com.growse.android.io.github.hidroh.materialistic.ui.LazyLoadFragment
 import com.growse.android.io.github.hidroh.materialistic.ui.Scrollable
 import com.growse.android.io.github.hidroh.materialistic.util.AppUtils
@@ -96,7 +100,8 @@ class WebFragment : LazyLoadFragment(), Scrollable, BackInterceptor {
   // views are kept across configuration changes when the instance is retained
   private lateinit var fragmentView: View
   private lateinit var webView: WebView
-  private lateinit var scrollView: NestedScrollView
+  private var swap = false
+  private var cover: View? = null
   private lateinit var fullscreenView: ViewGroup
   private lateinit var scrollViewContent: ViewGroup
   private lateinit var buttonRefresh: ImageButton
@@ -105,7 +110,6 @@ class WebFragment : LazyLoadFragment(), Scrollable, BackInterceptor {
   private lateinit var buttonMore: View
   private lateinit var buttonNext: View
   private lateinit var progressBar: ProgressBar
-  private lateinit var scrollableHelper: NestedScrollViewHelper
   private lateinit var systemUiHelper: SystemUiHelper
 
   private lateinit var item: WebItem
@@ -157,7 +161,6 @@ class WebFragment : LazyLoadFragment(), Scrollable, BackInterceptor {
       with(fragmentView) {
         fullscreenView = findViewById(R.id.fullscreen)
         scrollViewContent = findViewById(R.id.scroll_view_content)
-        scrollView = findViewById(R.id.nested_scroll_view)
         controls = findViewById(R.id.control_switcher)
         webView = findViewById(R.id.web_view)
         buttonRefresh = findViewById(R.id.button_refresh)
@@ -176,7 +179,6 @@ class WebFragment : LazyLoadFragment(), Scrollable, BackInterceptor {
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     super.onViewCreated(view, savedInstanceState)
     if (isNewInstance) {
-      scrollableHelper = NestedScrollViewHelper(scrollView)
       systemUiHelper = SystemUiHelper(requireActivity().window)
       systemUiHelper.setEnabled(!resources.getBoolean(R.bool.multi_pane))
       if (fullscreen) {
@@ -251,28 +253,18 @@ class WebFragment : LazyLoadFragment(), Scrollable, BackInterceptor {
   }
 
   override fun scrollToTop() {
-    if (fullscreen) {
-      webView.pageUp(true)
-    } else {
-      scrollableHelper.scrollToTop()
-    }
+    webView.pageUp(true)
   }
 
-  override fun scrollToNext(): Boolean =
-      if (fullscreen) {
-        webView.pageDown(false)
-        true
-      } else {
-        scrollableHelper.scrollToNext()
-      }
+  override fun scrollToNext(): Boolean {
+    webView.pageDown(false)
+    return true
+  }
 
-  override fun scrollToPrevious(): Boolean =
-      if (fullscreen) {
-        webView.pageUp(false)
-        true
-      } else {
-        scrollableHelper.scrollToPrevious()
-      }
+  override fun scrollToPrevious(): Boolean {
+    webView.pageUp(false)
+    return true
+  }
 
   override fun onBackPressed(): Boolean {
     if (webView.canGoBack()) {
@@ -283,7 +275,13 @@ class WebFragment : LazyLoadFragment(), Scrollable, BackInterceptor {
   }
 
   override fun load() {
-    webView.visibility = View.INVISIBLE
+    // a toggle or reload keeps the page up until the new one draws; a first load starts hidden
+    swap = webView.isVisible && !webView.url.isNullOrEmpty() && webView.url != WebView.BLANK
+    if (swap) {
+      coverWithSnapshot()
+    } else {
+      webView.visibility = View.INVISIBLE
+    }
     when {
       isHackerNewsUrl -> bindContent()
       readability && !empty -> if (content.isNullOrEmpty()) parse() else loadContent()
@@ -324,12 +322,13 @@ class WebFragment : LazyLoadFragment(), Scrollable, BackInterceptor {
       webView.addJavascriptInterface(bridge, PDF_BRIDGE_NAME)
       webView.setInitialScale(1)
     }
-    webView.reloadUrl(url)
+    if (swap) webView.swapUrl(url) else webView.reloadUrl(url)
   }
 
   private fun loadContent() {
     setWebSettings(false)
-    webView.reloadHtml(wrapHtml(requireActivity(), content))
+    val html = wrapHtml(requireActivity(), content)
+    if (swap) webView.swapHtml(html) else webView.reloadHtml(html)
   }
 
   private fun parse() {
@@ -424,6 +423,9 @@ class WebFragment : LazyLoadFragment(), Scrollable, BackInterceptor {
             if (!isPdf) {
               setProgress(newProgress)
             }
+            if (newProgress == 100) {
+              revealSwap()
+            }
           }
         }
     webView.setDownloadListener { _, _, _, mimetype, _ ->
@@ -454,6 +456,54 @@ class WebFragment : LazyLoadFragment(), Scrollable, BackInterceptor {
     }
   }
 
+  /**
+   * Covers the page with a picture of itself while its replacement loads underneath: a site paints
+   * in stages, and showing those flickered. [revealSwap] fades it once the new page has loaded.
+   */
+  private fun coverWithSnapshot() {
+    val container = webView.parent as? ViewGroup ?: return
+    if (webView.width == 0 || webView.height == 0) {
+      return
+    }
+    val snapshot =
+        runCatching {
+          createBitmap(webView.width, webView.height).apply {
+            Canvas(this).apply {
+              // readability draws on a transparent WebView; without the page colour under
+              // it, the loading page showed through the picture
+              drawColor((fragmentView.background as? ColorDrawable)?.color ?: Color.BLACK)
+              translate(-webView.scrollX.toFloat(), -webView.scrollY.toFloat())
+              webView.draw(this)
+            }
+          }
+        }
+            .getOrNull() ?: return
+    cover?.let { container.removeView(it) }
+    cover =
+        ImageView(requireContext()).apply {
+          setImageBitmap(snapshot)
+          scaleType = ImageView.ScaleType.FIT_START
+          container.addView(
+              this,
+              FrameLayout.LayoutParams(webView.width, webView.height),
+          )
+          // a page that never finishes loading still gets shown
+          postDelayed({ revealSwap() }, SWAP_COVER_TIMEOUT_MILLIS)
+        }
+  }
+
+  private fun revealSwap() {
+    val cover = cover ?: return
+    this.cover = null
+    cover
+        .animate()
+        .alpha(0f)
+        .setStartDelay(50) // let the finished page draw its first frame underneath
+        .setDuration(150)
+        .withEndAction { (cover.parent as? ViewGroup)?.removeView(cover) }
+        .start()
+  }
+
   private fun setProgress(progress: Int) {
     progressBar.progress = progress
     progressBar.visibility = if (progress == 100) View.GONE else View.VISIBLE
@@ -479,12 +529,11 @@ class WebFragment : LazyLoadFragment(), Scrollable, BackInterceptor {
     fullscreen = isFullscreen
     controls.visibility = if (isFullscreen) View.VISIBLE else View.GONE
     AppUtils.toggleWebViewZoom(webView.settings, isFullscreen)
-    val params = webView.layoutParams
+    // no app bar to collapse in fullscreen
+    webView.isNestedScrollingEnabled = !isFullscreen
     if (isFullscreen) {
-      scrollView.removeView(scrollViewContent)
-      webView.scrollTo(scrollView.scrollX, scrollView.scrollY)
+      (fragmentView as ViewGroup).removeView(scrollViewContent)
       fullscreenView.addView(scrollViewContent)
-      params.height = ViewGroup.LayoutParams.MATCH_PARENT
     } else {
       reset()
       // We'll zoom out until it returns false, which means it has min zoom level.
@@ -495,11 +544,9 @@ class WebFragment : LazyLoadFragment(), Scrollable, BackInterceptor {
         i++
       }
       fullscreenView.removeView(scrollViewContent)
-      scrollView.addView(scrollViewContent)
-      scrollView.post { scrollView.scrollTo(webView.scrollX, webView.scrollY) }
-      params.height = ViewGroup.LayoutParams.WRAP_CONTENT
+      // back below the fullscreen container and progress bar
+      (fragmentView as ViewGroup).addView(scrollViewContent, 0)
     }
-    webView.layoutParams = params
   }
 
   private fun showPreferences() {
@@ -673,6 +720,7 @@ class WebFragment : LazyLoadFragment(), Scrollable, BackInterceptor {
   }
 
   companion object {
+    private const val SWAP_COVER_TIMEOUT_MILLIS = 4000L
     @JvmField val EXTRA_ITEM: String = WebFragment::class.java.name + ".EXTRA_ITEM"
     @JvmField val ACTION_FULLSCREEN: String = WebFragment::class.java.name + ".ACTION_FULLSCREEN"
     @JvmField val EXTRA_FULLSCREEN: String = WebFragment::class.java.name + ".EXTRA_FULLSCREEN"

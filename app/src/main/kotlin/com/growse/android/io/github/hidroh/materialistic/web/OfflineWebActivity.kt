@@ -24,7 +24,6 @@ import android.webkit.WebView
 import android.widget.ProgressBar
 import androidx.appcompat.app.ActionBar
 import androidx.appcompat.widget.Toolbar
-import androidx.core.widget.NestedScrollView
 import com.growse.android.io.github.hidroh.materialistic.R
 import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.adBlockEnabled
 import com.growse.android.io.github.hidroh.materialistic.ui.ThemedActivity
@@ -43,23 +42,15 @@ class OfflineWebActivity : ThemedActivity() {
     }
     setTitle(url)
     setContentView(R.layout.activity_offline_web)
-    val scrollView = findViewById<View?>(R.id.nested_scroll_view) as NestedScrollView
+    val webView = findViewById<View?>(R.id.web_view) as WebView
     val toolbar = findViewById<View?>(R.id.toolbar) as Toolbar
-    toolbar.setOnClickListener(
-        View.OnClickListener { v: View? ->
-          scrollView.smoothScrollTo(
-              0,
-              0,
-          )
-        },
-    )
+    toolbar.setOnClickListener { webView.pageUp(true) }
     setSupportActionBar(toolbar)
     AppUtils.applyToolbarTopInset(toolbar)
     supportActionBar!!.displayOptions =
         ActionBar.DISPLAY_SHOW_HOME or ActionBar.DISPLAY_HOME_AS_UP or ActionBar.DISPLAY_SHOW_TITLE
     supportActionBar!!.setSubtitle(R.string.offline)
     val progressBar = findViewById<View?>(R.id.progress) as ProgressBar
-    val webView = findViewById<View?>(R.id.web_view) as WebView
     webView.setBackgroundColor(Color.TRANSPARENT)
     webView.webViewClient =
         object : AdBlockWebViewClient(adBlockEnabled(this)) {
