@@ -28,6 +28,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.AppBarLayout
 import com.growse.android.io.github.hidroh.materialistic.R
+import com.growse.android.io.github.hidroh.materialistic.util.AppUtils
+import com.growse.android.io.github.hidroh.materialistic.widget.SnappyLinearLayoutManager
 import kotlin.math.abs
 
 /** Helper that intercepts key events and interprets them into navigation actions */
@@ -290,16 +292,30 @@ class KeyDelegate {
       smoothScroll = enabled
     }
 
+    /** The first item not hidden under the status bar. */
     val currentPosition: Int
-      get() = // TODO handle last page item
-          this.linearLayoutManager!!.findFirstVisibleItemPosition()
+      get() {
+        val layoutManager = this.linearLayoutManager!!
+        val first = layoutManager.findFirstVisibleItemPosition()
+        val firstView = layoutManager.findViewByPosition(first) ?: return first
+        // a sliver peeking out from under the status bar is not what's being read
+        val sliver = (24 * recyclerView.resources.displayMetrics.density).toInt()
+        val hidden = firstView.bottom <= AppUtils.statusBarOverlap(recyclerView) + sliver
+        return if (hidden) first + 1 else first
+      }
 
     fun scrollToPosition(position: Int): IntArray? {
       if (position >= 0 && position < recyclerView.adapter!!.itemCount) {
+        if (position == 0) {
+          // the list closes any gap above its first item, so bring the app bar back down instead
+          recyclerView.rootView.findViewById<AppBarLayout>(R.id.appbar)?.setExpanded(true, true)
+        }
+        val offset = AppUtils.statusBarOverlap(recyclerView)
         if (!smoothScroll) {
-          this.linearLayoutManager!!.scrollToPositionWithOffset(position, 0)
+          this.linearLayoutManager!!.scrollToPositionWithOffset(position, offset)
           return null
         }
+        (recyclerView.layoutManager as? SnappyLinearLayoutManager)?.snapOffset = offset
         val first = this.linearLayoutManager!!.findFirstVisibleItemPosition()
         var lock: IntArray? = null
         if (abs(position - first) > 1) { // lock nothing if scroll to adjacent
@@ -313,6 +329,31 @@ class KeyDelegate {
         return lock
       } else {
         return null
+      }
+    }
+
+    /** Outlines the item at [position] once the jump to it has settled. */
+    fun flashWhenSettled(position: Int) {
+      val flash = {
+        recyclerView.findViewHolderForAdapterPosition(position)?.itemView?.let {
+          AppUtils.flashOutline(it)
+        }
+      }
+      recyclerView.postOnAnimation {
+        if (recyclerView.scrollState == RecyclerView.SCROLL_STATE_IDLE) {
+          flash()
+        } else {
+          recyclerView.addOnScrollListener(
+              object : RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                  if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    recyclerView.removeOnScrollListener(this)
+                    flash()
+                  }
+                }
+              },
+          )
+        }
       }
     }
 

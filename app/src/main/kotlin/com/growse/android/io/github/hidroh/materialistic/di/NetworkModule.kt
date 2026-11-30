@@ -37,6 +37,7 @@ import javax.net.SocketFactory
 import okhttp3.Cache
 import okhttp3.CacheControl
 import okhttp3.Call
+import okhttp3.Dispatcher
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
@@ -110,6 +111,8 @@ internal class NetworkModule {
         .addInterceptor(ConnectionAwareInterceptor(context))
         .addInterceptor(LoggingInterceptor())
         .followRedirects(false)
+        // a thread is fetched a comment per request; the default 5 per host made big ones crawl
+        .dispatcher(Dispatcher().apply { maxRequestsPerHost = 16 })
         .build()
   }
 
