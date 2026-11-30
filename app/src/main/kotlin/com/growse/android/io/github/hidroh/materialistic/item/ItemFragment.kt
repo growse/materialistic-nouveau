@@ -33,6 +33,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.appbar.AppBarLayout
 import com.growse.android.io.github.hidroh.materialistic.R
 import com.growse.android.io.github.hidroh.materialistic.accounts.UserServices
+import com.growse.android.io.github.hidroh.materialistic.data.HackerNewsWebThread
 import com.growse.android.io.github.hidroh.materialistic.data.Item
 import com.growse.android.io.github.hidroh.materialistic.data.ItemManager
 import com.growse.android.io.github.hidroh.materialistic.data.ItemManagerQualifiers
@@ -47,6 +48,7 @@ import com.growse.android.io.github.hidroh.materialistic.ui.LazyLoadFragment
 import com.growse.android.io.github.hidroh.materialistic.ui.Navigable
 import com.growse.android.io.github.hidroh.materialistic.ui.ResourcesProvider
 import com.growse.android.io.github.hidroh.materialistic.ui.Scrollable
+import com.growse.android.io.github.hidroh.materialistic.util.AppUtils
 import com.growse.android.io.github.hidroh.materialistic.widget.PopupMenu
 import com.growse.android.io.github.hidroh.materialistic.widget.SnappyLinearLayoutManager
 import dagger.hilt.android.AndroidEntryPoint
@@ -62,6 +64,7 @@ class ItemFragment : LazyLoadFragment(), Scrollable, Navigable {
   @Inject lateinit var alertDialogBuilder: AlertDialogBuilder<*>
   @Inject lateinit var resourcesProvider: ResourcesProvider
   @Inject lateinit var syncScheduler: SyncScheduler
+  @Inject lateinit var webThread: HackerNewsWebThread
 
   // views are kept across configuration changes when the instance is retained
   private lateinit var fragmentView: View
@@ -267,10 +270,48 @@ class ItemFragment : LazyLoadFragment(), Scrollable, Navigable {
   }
 
   /**
-   * Loads [item]'s replies, theirs and so on, into the item objects the adapter will show, then
-   * calls [onDone]. Whatever isn't back within [PREFETCH_TIMEOUT_MILLIS] loads as its row binds.
+   * Loads [item]'s whole thread into the item objects the adapter will show, then calls [onDone]:
+   * from its HN page, in one request, where that works, else one API request per comment.
    */
   private fun prefetchKids(item: Item, onDone: () -> Unit) {
+    // offline, or reading from the cache, the API's cache has the thread; the page doesn't
+    if (cacheMode == ItemManager.MODE_CACHE || !AppUtils.hasConnection(requireContext())) {
+      prefetchFromApi(item, onDone)
+      return
+    }
+    webThread.fetch(item.id, item.descendants, PAGE_BUDGET_MILLIS) { comments ->
+      when {
+        view == null -> {}
+        comments == null -> prefetchFromApi(item, onDone)
+        else -> {
+          populateFromPage(item.kidItems, comments)
+          onDone()
+        }
+      }
+    }
+  }
+
+  /**
+   * Fills in the items [comments] has, and their replies. Any it hasn't, such as dead comments or
+   * those past the pages fetched, load from the API as their rows bind.
+   */
+  private fun populateFromPage(
+      kids: Array<out Item>,
+      comments: Map<Long, HackerNewsWebThread.Comment>,
+  ) {
+    for (kid in kids) {
+      val comment = comments[kid.longId] ?: continue
+      kid.populate(comment.toItem())
+      populateFromPage(kid.kidItems, comments)
+    }
+  }
+
+  /**
+   * Loads [item]'s replies, theirs and so on, from the API into the item objects the adapter will
+   * show, then calls [onDone]. Whatever isn't back within [PREFETCH_TIMEOUT_MILLIS] loads as its
+   * row binds.
+   */
+  private fun prefetchFromApi(item: Item, onDone: () -> Unit) {
     var pending = 0
     var done = false
     val finish = {
@@ -427,5 +468,7 @@ class ItemFragment : LazyLoadFragment(), Scrollable, Navigable {
     private const val PRELOAD_SCREENS = 3
     // a huge thread shows what has arrived by then; the rest loads as its rows bind
     private const val PREFETCH_TIMEOUT_MILLIS = 5000L
+    // the first page, plus any more that fit with HN's spacing between page requests
+    private const val PAGE_BUDGET_MILLIS = 4000L
   }
 }

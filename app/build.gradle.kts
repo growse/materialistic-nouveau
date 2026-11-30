@@ -143,6 +143,7 @@ dependencies {
   implementation(libs.retrofit.adapter.rxjava)
   implementation(libs.okhttp)
   implementation(libs.okhttp.logging.interceptor)
+  implementation(libs.jsoup)
   implementation(libs.rxandroid)
   implementation(libs.rxjava)
   implementation(libs.androidx.room.runtime)
