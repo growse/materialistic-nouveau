@@ -17,6 +17,7 @@ package com.growse.android.io.github.hidroh.materialistic.util
 
 import android.accounts.Account
 import android.accounts.AccountManager
+import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.PendingIntent
@@ -25,6 +26,7 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
@@ -48,6 +50,7 @@ import androidx.annotation.DimenRes
 import androidx.annotation.StyleRes
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.customtabs.CustomTabsSession
+import androidx.core.animation.doOnEnd
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.use
 import androidx.core.net.toUri
@@ -249,6 +252,42 @@ object AppUtils {
           true
         }
         .show()
+  }
+
+  /**
+   * How much of [view]'s top runs under the status bar, as lists do once the app bar scrolls away.
+   */
+  @JvmStatic
+  fun statusBarOverlap(view: View): Int {
+    val statusBar =
+        ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.statusBars())?.top
+            ?: 0
+    val location = IntArray(2).also { view.getLocationOnScreen(it) }
+    return (statusBar - location[1]).coerceAtLeast(0)
+  }
+
+  /** Outlines [view] briefly, so the target of a jump is clear. Plays once and clears itself. */
+  @JvmStatic
+  fun flashOutline(view: View) {
+    val context = view.context
+    val outline =
+        GradientDrawable().apply {
+          setStroke(
+              (2 * context.resources.displayMetrics.density).toInt(),
+              ContextCompat.getColor(context, getThemedResId(context, R.attr.colorAccent)),
+          )
+        }
+    view.foreground = outline
+    ObjectAnimator.ofInt(outline, "alpha", 255, 0).apply {
+      startDelay = 400
+      duration = 600
+      doOnEnd {
+        if (view.foreground === outline) {
+          view.foreground = null
+        }
+      }
+      start()
+    }
   }
 
   @JvmStatic

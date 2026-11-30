@@ -212,6 +212,9 @@ class HackerNewsItem(
     time = info.time
     by = info.by
     kids = info.kids
+    if (cachedKidItems?.isEmpty() == true) {
+      cachedKidItems = null // read before the kids were known; built again from them
+    }
     rawUrl = info.rawUrl
     text = info.text
     cachedDisplayedText = info.displayedText // pre-load, but not part of Parcelable
