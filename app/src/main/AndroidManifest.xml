@@ -67,6 +67,7 @@
         <activity
             android:name=".ItemActivity"
             android:label="@string/title_activity_item"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="true">
             <intent-filter android:label="@string/filter_title_item" android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
