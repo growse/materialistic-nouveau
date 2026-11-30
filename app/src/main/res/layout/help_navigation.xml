@@ -72,6 +72,12 @@
             android:layout_height="?attr/listPreferredItemHeightSmall" />
 
         <com.growse.android.io.github.hidroh.materialistic.widget.TintableTextView
+            android:text="@string/help_navigate_thread_top"
+            android:gravity="center_vertical"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/listPreferredItemHeightSmall" />
+
+        <com.growse.android.io.github.hidroh.materialistic.widget.TintableTextView
             android:text="@string/help_navigate_move"
             android:gravity="center_vertical"
             android:layout_width="match_parent"

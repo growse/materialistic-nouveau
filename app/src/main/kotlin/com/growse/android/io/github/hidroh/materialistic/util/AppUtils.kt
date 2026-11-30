@@ -70,11 +70,13 @@ import com.growse.android.io.github.hidroh.materialistic.data.HackerNewsClient
 import com.growse.android.io.github.hidroh.materialistic.data.Item
 import com.growse.android.io.github.hidroh.materialistic.data.WebItem
 import com.growse.android.io.github.hidroh.materialistic.item.ComposeActivity
+import com.growse.android.io.github.hidroh.materialistic.settings.Preferences
 import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.Theme.resolvePreferredTextSize
 import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.customTabsEnabled
 import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.getUsername
 import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.setUsername
 import com.growse.android.io.github.hidroh.materialistic.ui.AlertDialogBuilder
+import com.growse.android.io.github.hidroh.materialistic.ui.CustomTabsDelegate
 import com.growse.android.io.github.hidroh.materialistic.ui.FabAwareScrollBehavior
 import com.growse.android.io.github.hidroh.materialistic.web.OfflineWebActivity
 import com.growse.android.io.github.hidroh.materialistic.web.WebFragment
@@ -433,8 +435,17 @@ object AppUtils {
   @JvmStatic
   fun toggleFabAction(fab: FloatingActionButton, item: WebItem, commentMode: Boolean) {
     val context = fab.context
+    val openInBrowser = Preferences.articleButtonOpensBrowser(context)
+    if (!commentMode && openInBrowser && item.url?.toUri()?.host == HN_WEB_HOST) {
+      toggleFab(fab, false) // a text post has no page of its own to open
+      return
+    }
     fab.setImageResource(
-        if (commentMode) R.drawable.ic_reply_white_24dp else R.drawable.ic_zoom_out_map_white_24dp,
+        when {
+          commentMode -> R.drawable.ic_reply_white_24dp
+          openInBrowser -> R.drawable.ic_open_in_browser_white_24dp
+          else -> R.drawable.ic_zoom_out_map_white_24dp
+        },
     )
     fab.setOnClickListener {
       if (commentMode) {
@@ -443,6 +454,8 @@ object AppUtils {
                 .putExtra(ComposeActivity.EXTRA_PARENT_ID, item.id)
                 .putExtra(ComposeActivity.EXTRA_PARENT_TEXT, (item as? Item)?.text),
         )
+      } else if (openInBrowser) {
+        openWebUrlExternal(context, item, item.url, null)
       } else {
         LocalBroadcastManager.getInstance(context)
             .sendBroadcast(
@@ -548,8 +561,12 @@ object AppUtils {
       session: CustomTabsSession?,
   ): Intent {
     val uri = url?.toUri()
+    // Pinning the browser stops verified app links (X, YouTube...) from taking web links over
+    val browser =
+        if (Preferences.appLinksEnabled(context)) null
+        else CustomTabsDelegate.getDefaultBrowser(context)
     if (!customTabsEnabled(context)) {
-      return Intent(Intent.ACTION_VIEW, uri)
+      return Intent(Intent.ACTION_VIEW, uri).setPackage(browser)
     }
     val builder =
         CustomTabsIntent.Builder(session)
@@ -572,7 +589,7 @@ object AppUtils {
           ),
       )
     }
-    return builder.build().intent.setData(uri)
+    return builder.build().intent.setData(uri).setPackage(browser)
   }
 
   @JvmStatic

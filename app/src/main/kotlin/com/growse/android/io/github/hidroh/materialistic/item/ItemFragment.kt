@@ -93,6 +93,7 @@ class ItemFragment : LazyLoadFragment(), Scrollable, Navigable {
         R.string.pref_line_height,
         R.string.pref_color_code,
         R.string.pref_thread_indicator,
+        R.string.pref_tap_collapse,
         R.string.pref_font,
         R.string.pref_text_size,
         R.string.pref_smooth_scroll,

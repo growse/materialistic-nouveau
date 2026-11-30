@@ -28,6 +28,9 @@
     <dimen name="cardview_min_height">64dp</dimen>
     <dimen name="level_indicator_width">24dp</dimen>
     <dimen name="fab_margin">16dp</dimen>
+    <!-- lifts the mini reply button above the normal-size navigation button, centred on it -->
+    <dimen name="fab_stack_lift">72dp</dimen>
+    <dimen name="fab_stack_inset">8dp</dimen>
     <dimen name="divider">1dp</dimen>
     <dimen name="icon_button_width">48dp</dimen>
     <dimen name="padding_widget">0dp</dimen>

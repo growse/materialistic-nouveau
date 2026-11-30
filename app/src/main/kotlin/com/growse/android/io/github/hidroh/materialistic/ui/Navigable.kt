@@ -23,5 +23,8 @@ fun interface Navigable {
     const val DIRECTION_DOWN: Int = 1
     const val DIRECTION_LEFT: Int = 2
     const val DIRECTION_RIGHT: Int = 3
+
+    /** The top-level comment of the thread holding the current one. */
+    const val DIRECTION_THREAD_TOP: Int = 4
   }
 }
