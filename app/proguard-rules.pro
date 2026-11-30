@@ -21,3 +21,6 @@
 -keep interface com.growse.android.io.github.hidroh.materialistic.** { *; }
 
 -dontwarn com.google.j2objc.annotations.**
+
+# Readability4J logs through slf4j, which the app does not ship
+-dontwarn org.slf4j.**

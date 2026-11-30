@@ -17,6 +17,8 @@ localbroadcastmanager = "1.1.0"
 ktfmt = "0.28.0"
 material = "1.14.0"
 okhttp = "5.5.1"
+readability4j = "1.0.8"
+jsoup = "1.18.3"
 preference = "1.2.1"
 recyclerview = "1.4.0"
 retrofit = "2.12.0"
@@ -43,6 +45,8 @@ hilt-android-compiler = { group = "com.google.dagger", name = "hilt-android-comp
 hilt-android-testing = { group = "com.google.dagger", name = "hilt-android-testing", version.ref = "hilt" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+readability4j = { group = "net.dankito.readability4j", name = "readability4j", version.ref = "readability4j" }
+jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
 okhttp-logging-interceptor = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
 okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver3", version.ref = "okhttp" }
 okhttp-tls = { group = "com.squareup.okhttp3", name = "okhttp-tls", version.ref = "okhttp" }

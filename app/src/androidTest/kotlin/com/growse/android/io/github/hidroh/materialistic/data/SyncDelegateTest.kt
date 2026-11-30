@@ -113,16 +113,21 @@ class SyncDelegateTest {
   @Test
   fun withReadabilityTheArticleTextIsStored() {
     FakeHackerNews.story(STORY, "Saved story", url = "https://example.com/article")
+    val paragraph = "The article, made readable, with enough words to count as one. "
     FakeBackend.respond(
-        "https://${ReadabilityClient.HOST}/parser",
-        """{"content":"<p>The article, made readable</p>"}""",
+        "https://example.com/article",
+        """<html><head><title>Article</title></head><body>
+          <nav><a href="/">Home</a></nav>
+          <article><h1>Article</h1><p>${paragraph.repeat(12)}</p></article>
+          </body></html>""",
+        headers = mapOf("Content-Type" to "text/html"),
     )
 
     sync(job(readability = true))
 
-    assertEquals("<p>The article, made readable</p>", localCache.getReadability(STORY.toString()))
-    val parse = FakeBackend.requests.single { it.host == ReadabilityClient.HOST }
-    assertEquals("https://example.com/article", parse.queryParameter("url"))
+    val stored = localCache.getReadability(STORY.toString())
+    assertTrue(stored.orEmpty().contains("The article, made readable"))
+    assertFalse(stored.orEmpty().contains("Home"))
   }
 
   private fun job(

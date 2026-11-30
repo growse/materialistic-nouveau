@@ -15,15 +15,18 @@
  */
 package com.growse.android.io.github.hidroh.materialistic.data
 
-import androidx.annotation.Keep
+import android.content.Context
+import android.webkit.WebSettings
 import androidx.annotation.WorkerThread
-import com.growse.android.io.github.hidroh.materialistic.BuildConfig
 import com.growse.android.io.github.hidroh.materialistic.di.DataModule
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Named
-import retrofit2.http.GET
-import retrofit2.http.Headers
-import retrofit2.http.Query
+import net.dankito.readability4j.Readability4J
+import okhttp3.Call
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.jsoup.Jsoup
 import rx.Observable
 import rx.Scheduler
 import rx.functions.Action1
@@ -39,43 +42,26 @@ interface ReadabilityClient {
 
   @WorkerThread fun parse(itemId: String?, url: String?)
 
+  /**
+   * Extracts an article on the device with Readability4J, a port of the Readability.js behind
+   * Firefox's reader view. It replaced the Mercury parser service, which shut down.
+   */
   class Impl
   @Inject
   constructor(
       private val cache: LocalCache,
-      factory: RestServiceFactory,
+      callFactory: Call.Factory,
+      @param:ApplicationContext private val context: Context,
       @param:Named(DataModule.IO_THREAD) private val ioScheduler: Scheduler,
       @param:Named(DataModule.MAIN_THREAD) private val mainThreadScheduler: Scheduler,
   ) : ReadabilityClient {
-    private val mercuryService: MercuryService
-
-    internal interface MercuryService {
-      @Headers(
-          RestServiceFactory.CACHE_CONTROL_MAX_AGE_24H,
-          X_API_KEY + BuildConfig.MERCURY_TOKEN,
-      )
-      @GET("parser")
-      fun parse(@Query("url") url: String?): Observable<Readable?>?
-
-      companion object {
-        const val MERCURY_API_URL: String = "https://$HOST/"
-        const val X_API_KEY: String = "x-api-key: "
-      }
-    }
-
-    internal class Readable {
-      @Keep var content: String? = null
-    }
-
-    init {
-      mercuryService =
-          factory
-              .rxEnabled(true)
-              .create(
-                  MercuryService.MERCURY_API_URL,
-                  MercuryService::class.java,
-              )
-    }
+    // the shared client leaves redirects to its callers; an article link often redirects
+    private val callFactory: Call.Factory =
+        (callFactory as? OkHttpClient)
+            ?.newBuilder()
+            ?.followRedirects(true)
+            ?.followSslRedirects(true)
+            ?.build() ?: callFactory
 
     override fun parse(itemId: String?, url: String?, callback: Callback) {
       Observable.defer<String?> { fromCache(itemId) }
@@ -105,11 +91,40 @@ interface ReadabilityClient {
     }
 
     private fun fromNetwork(itemId: String?, url: String?): Observable<String?> {
-      return mercuryService
-          .parse(url)!!
+      return Observable.fromCallable<String?> { extract(url) }
           .onErrorReturn(Func1 { null })
-          .map<String?>(Func1 { readable: Readable? -> readable?.content })
-          .doOnNext(Action1 { content: String? -> cache.putReadability(itemId, content) })
+          .doOnNext(
+              Action1 { content: String? ->
+                // don't cache a failure: the page may extract next time
+                if (!content.isNullOrEmpty()) cache.putReadability(itemId, content)
+              },
+          )
+    }
+
+    @WorkerThread
+    private fun extract(url: String?): String? {
+      if (url.isNullOrEmpty()) {
+        return null
+      }
+      val request =
+          Request.Builder()
+              .url(url)
+              // as the article tab's WebView would ask, so sites serve the same page
+              .header("User-Agent", WebSettings.getDefaultUserAgent(context))
+              .build()
+      callFactory.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) {
+          return null
+        }
+        val content = Readability4J(url, response.body.string()).parse().content ?: return null
+        // heading permalinks ("#", "¶") are noise once the site's styling is gone
+        return Jsoup.parseBodyFragment(content)
+            .apply {
+              select("a[href^=#]").filter { it.text().trim().length <= 1 }.forEach { it.remove() }
+            }
+            .body()
+            .html()
+      }
     }
 
     private fun fromCache(itemId: String?): Observable<String?> {
@@ -119,9 +134,5 @@ interface ReadabilityClient {
     companion object {
       private const val EMPTY_CONTENT = "<div></div>"
     }
-  }
-
-  companion object {
-    const val HOST: String = "mercury.postlight.com"
   }
 }
