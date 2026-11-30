@@ -406,6 +406,9 @@ class ItemFragment : LazyLoadFragment(), Scrollable, Navigable {
               item.kidItems,
           )
         }
+    // a refresh builds a new adapter: the old one's swipe handler would otherwise stay on the
+    // list and take drags first, toggling rows of the list it no longer shows
+    this.adapter?.detach(requireActivity(), recyclerView)
     this.adapter = adapter
     adapter.cacheMode = cacheMode
     adapter.initDisplayOptions(requireActivity())
