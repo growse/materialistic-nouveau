@@ -221,18 +221,18 @@ class SinglePageItemRecyclerViewAdapter(
     val id = item.getNeighbour(direction)
     when (direction) {
       Navigable.DIRECTION_UP ->
-          if (id == 0L) { // no more previous sibling, try previous list item
-            setSelectedPosition(position - 1, callback)
-          } else {
-            setSelectedPosition(state.indexOf(id), callback)
-          }
+          // no more previous sibling (or it isn't listed), try previous list item
+          setSelectedPosition(
+              state.indexOf(id).takeIf { id != 0L && it >= 0 } ?: (position - 1),
+              callback,
+          )
 
       Navigable.DIRECTION_DOWN ->
-          if (id == 0L) { // no more next sibling, try next list item
-            setSelectedPosition(position + 1, callback)
-          } else {
-            setSelectedPosition(state.indexOf(id), callback)
-          }
+          // no more next sibling (or it isn't listed), try next list item
+          setSelectedPosition(
+              state.indexOf(id).takeIf { id != 0L && it >= 0 } ?: (position + 1),
+              callback,
+          )
 
       Navigable.DIRECTION_LEFT ->
           if (id != 0L) {
@@ -310,6 +310,7 @@ class SinglePageItemRecyclerViewAdapter(
   }
 
   fun toggleKids(item: Item) {
+    (recyclerView?.itemAnimator as? ThreadSlideAnimator)?.arm()
     val expanded = state.isExpanded(item)
     item.isCollapsed = !item.isCollapsed
     if (expanded) {
@@ -355,16 +356,23 @@ class SinglePageItemRecyclerViewAdapter(
       if (state.isExpanded(item) || state.indexOf(item) < 0) {
         return@post
       }
-      val index = state.expand(item)
-      notifyItemRangeInserted(index, item.kidCount)
+      // the whole thread at once, so it slides into view as one block
+      val (index, count) = state.expandThread(item)
+      notifyItemRangeInserted(index, count)
       notifyItemChanged(index - 1, TOGGLE)
-      recyclerView!!.itemAnimator!!.isRunning { setSelectedPosition(index, callback) }
+      val animator = recyclerView!!.itemAnimator
+      if (animator == null) {
+        recyclerView!!.post { setSelectedPosition(index, callback) }
+      } else {
+        animator.isRunning { setSelectedPosition(index, callback) }
+      }
     }
   }
 
   private fun collapse(item: Item) {
     val collapsedState = state.collapse(item)
     notifyItemRangeRemoved(collapsedState[0], collapsedState[1])
+    notifyItemChanged(collapsedState[0] - 1, TOGGLE)
   }
 
   private fun setSelectedPosition(position: Int, callback: PositionCallback?) {
@@ -406,7 +414,9 @@ class SinglePageItemRecyclerViewAdapter(
     }
 
     fun indexOf(itemId: Long): Int {
-      return indexOf(map.get(itemId))
+      // a missing id would match the footer's null and send navigation to the end of the thread
+      val item = map.get(itemId) ?: return -1
+      return indexOf(item)
     }
 
     fun indexOf(item: Item?): Int {
@@ -419,6 +429,40 @@ class SinglePageItemRecyclerViewAdapter(
 
     fun isExpanded(itemId: String): Boolean {
       return expanded.contains(itemId)
+    }
+
+    /**
+     * Expands every loaded reply the reader hasn't collapsed, so a fetched thread shows whole
+     * rather than opening a level per frame as its rows bind.
+     */
+    /**
+     * Expands [item] and every loaded reply under it the reader hasn't collapsed.
+     *
+     * @return the index the replies start at, and how many were inserted
+     */
+    fun expandThread(item: Item): Pair<Int, Int> {
+      val before = list.size
+      val start = expand(item)
+      var i = start
+      while (i < start + (list.size - before)) { // the range grows as replies open
+        val reply = list[i]
+        if (reply != null && reply.kidCount > 0 && !reply.isCollapsed && !isExpanded(reply)) {
+          expand(reply)
+        }
+        i++
+      }
+      return start to list.size - before
+    }
+
+    fun expandAll() {
+      var i = 0
+      while (i < list.size) { // grows as replies are inserted after their parent
+        val item = list[i]
+        if (item != null && item.kidCount > 0 && !item.isCollapsed && !isExpanded(item)) {
+          expand(item)
+        }
+        i++
+      }
     }
 
     fun expand(item: Item): Int {
