@@ -24,9 +24,28 @@ class ViewPager @JvmOverloads constructor(context: Context, attrs: AttributeSet?
     ViewPager(context, attrs) {
   private var swipeEnabled = true
 
+  private var downX = 0f
+
   override fun onInterceptTouchEvent(ev: MotionEvent?): Boolean {
-    return swipeEnabled && super.onInterceptTouchEvent(ev)
+    if (!swipeEnabled || ev == null) return false
+    when (ev.actionMasked) {
+      MotionEvent.ACTION_DOWN -> downX = ev.x
+      MotionEvent.ACTION_MOVE -> if (!hasPageToward(ev.x - downX)) return false
+    }
+    return super.onInterceptTouchEvent(ev)
   }
+
+  /**
+   * Whether a drag by [dx] leads to another page. One that doesn't is left to the content, such as
+   * a comment dragged aside: the pager's slop is the larger, so on a quick flick it would otherwise
+   * claim the drag first, only to show its edge.
+   */
+  private fun hasPageToward(dx: Float): Boolean =
+      when {
+        dx > 0 -> currentItem > 0
+        dx < 0 -> currentItem < (adapter?.count ?: 0) - 1
+        else -> true
+      }
 
   fun setSwipeEnabled(enabled: Boolean) {
     swipeEnabled = enabled

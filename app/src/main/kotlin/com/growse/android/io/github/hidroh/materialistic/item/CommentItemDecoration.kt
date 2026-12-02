@@ -39,7 +39,12 @@ class CommentItemDecoration(context: Context) : ItemDecoration() {
   private var mThreadIndicatorEnabled: Boolean
 
   init {
-    mPaint.strokeWidth = context.resources.getDimensionPixelSize(R.dimen.divider).toFloat()
+    mPaint.strokeWidth =
+        max(
+                context.resources.getDimensionPixelSize(R.dimen.divider),
+                (2 * context.resources.displayMetrics.density).toInt(),
+            )
+            .toFloat()
     mHorizontalMargin = context.resources.getDimensionPixelSize(R.dimen.cardview_horizontal_margin)
     mLevelIndicatorWidth = getDimensionInDp(context, R.dimen.level_indicator_width)
     mColors = context.resources.obtainTypedArray(R.array.color_codes)
@@ -67,10 +72,10 @@ class CommentItemDecoration(context: Context) : ItemDecoration() {
         val left = mHorizontalMargin + j * mLevelIndicatorWidth + mLevelIndicatorWidth / 2
         if (mColorCodeEnabled) {
           mPaint.color = mColors.getColor(j % mColors.length(), 0)
-          mPaint.alpha = 31 // 12% alpha
+          mPaint.alpha = 102 // 40%: at 12% they all but vanished on dark themes
         } else {
           mPaint.color = Color.GRAY
-          mPaint.alpha = max(0, 31 - 4 * j)
+          mPaint.alpha = max(51, 102 - 8 * j)
         }
         c.drawLine(
             left.toFloat(),
