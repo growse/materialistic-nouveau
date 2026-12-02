@@ -137,7 +137,6 @@ internal class NetworkModule {
 
       init {
         val maxAge30m = CacheControl.Builder().maxAge(30, TimeUnit.MINUTES).build().toString()
-        val maxAge24h = CacheControl.Builder().maxAge(24, TimeUnit.HOURS).build().toString()
         CACHE_ENABLED_HOSTS[HackerNewsClient.HOST] = maxAge30m
         CACHE_ENABLED_HOSTS[AlgoliaClient.HOST] = maxAge30m
       }
