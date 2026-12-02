@@ -139,7 +139,10 @@ interface ReadabilityClient {
         // heading permalinks ("#", "¶") are noise once the site's styling is gone
         return Jsoup.parseBodyFragment(content)
             .apply {
-              select("a[href^=#]").filter { it.text().trim().length <= 1 }.forEach { it.remove() }
+              // only bare marks: an in-page link around an image or footnote number is content
+              select("a[href^=#]")
+                  .filter { it.children().isEmpty() && it.text().trim() in PERMALINK_MARKS }
+                  .forEach { it.remove() }
             }
             .body()
             .html()
@@ -153,6 +156,7 @@ interface ReadabilityClient {
     companion object {
       private const val EMPTY_CONTENT = "<div></div>"
       private const val MAX_BYTES = 5L * 1024 * 1024
+      private val PERMALINK_MARKS = setOf("", "#", "¶", "§", "🔗")
 
       // a missing type is let through: some servers send HTML without one
       private fun isHtml(type: MediaType?): Boolean =
