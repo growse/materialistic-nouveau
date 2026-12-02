@@ -20,9 +20,7 @@ import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.text.TextUtils
 import android.view.KeyEvent
-import android.view.View
 import androidx.annotation.IntDef
-import androidx.core.widget.NestedScrollView
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -322,21 +320,6 @@ class KeyDelegate {
     companion object {
       const val SCROLL_ITEM: Int = 0
       const val SCROLL_PAGE: Int = 1
-    }
-  }
-
-  /** Helper class to navigate vertical NestedScrollView */
-  internal class NestedScrollViewHelper(private val scrollView: NestedScrollView) : Scrollable {
-    override fun scrollToTop() {
-      scrollView.smoothScrollTo(0, 0)
-    }
-
-    override fun scrollToNext(): Boolean {
-      return scrollView.pageScroll(View.FOCUS_DOWN)
-    }
-
-    override fun scrollToPrevious(): Boolean {
-      return scrollView.pageScroll(View.FOCUS_UP)
     }
   }
 
