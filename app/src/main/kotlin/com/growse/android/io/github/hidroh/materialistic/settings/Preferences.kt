@@ -124,6 +124,36 @@ object Preferences {
   }
 
   @JvmStatic
+  fun swipeBackEnabled(context: Context): Boolean {
+    return get(context, R.string.pref_swipe_back, true)
+  }
+
+  @JvmStatic
+  fun appLinksEnabled(context: Context): Boolean {
+    return get(context, R.string.pref_app_links, true)
+  }
+
+  @JvmStatic
+  fun navigationAtRight(context: Context): Boolean =
+      get(context, R.string.pref_nav_position, R.string.pref_nav_position_value_center) ==
+          context.getString(R.string.pref_nav_position_value_right)
+
+  @JvmStatic
+  fun tapToCollapseEnabled(context: Context): Boolean {
+    return get(context, R.string.pref_tap_collapse, false)
+  }
+
+  @JvmStatic
+  fun backToCommentsEnabled(context: Context): Boolean {
+    return get(context, R.string.pref_back_to_comments, false)
+  }
+
+  @JvmStatic
+  fun articleButtonOpensBrowser(context: Context): Boolean =
+      get(context, R.string.pref_article_button, R.string.pref_article_button_value_fullscreen) ==
+          context.getString(R.string.pref_article_button_value_browser)
+
+  @JvmStatic
   fun colorCodeEnabled(context: Context): Boolean {
     return get(context, R.string.pref_color_code, true)
   }

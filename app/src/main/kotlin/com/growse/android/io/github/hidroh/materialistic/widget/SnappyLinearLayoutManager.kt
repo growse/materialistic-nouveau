@@ -32,6 +32,11 @@ class SnappyLinearLayoutManager(context: Context, preloadScreens: Int) :
     LinearLayoutManager(context) {
   private val mExtraSpace: Int = preloadScreens * getDisplayHeight(context)
 
+  /**
+   * Space kept above an item a smooth scroll snaps to, e.g. for a status bar the list runs under.
+   */
+  var snapOffset = 0
+
   override fun smoothScrollToPosition(
       recyclerView: RecyclerView,
       state: RecyclerView.State?,
@@ -46,6 +51,21 @@ class SnappyLinearLayoutManager(context: Context, preloadScreens: Int) :
           override fun getVerticalSnapPreference(): Int {
             return SNAP_TO_START // override base class behavior
           }
+
+          override fun calculateDtToFit(
+              viewStart: Int,
+              viewEnd: Int,
+              boxStart: Int,
+              boxEnd: Int,
+              snapPreference: Int,
+          ): Int =
+              super.calculateDtToFit(
+                  viewStart,
+                  viewEnd,
+                  boxStart + snapOffset,
+                  boxEnd,
+                  snapPreference,
+              )
         }
     smoothScroller.targetPosition = position
     startSmoothScroll(smoothScroller)

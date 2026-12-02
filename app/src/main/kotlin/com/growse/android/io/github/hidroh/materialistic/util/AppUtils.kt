@@ -17,6 +17,7 @@ package com.growse.android.io.github.hidroh.materialistic.util
 
 import android.accounts.Account
 import android.accounts.AccountManager
+import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.PendingIntent
@@ -25,6 +26,7 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
@@ -48,6 +50,7 @@ import androidx.annotation.DimenRes
 import androidx.annotation.StyleRes
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.customtabs.CustomTabsSession
+import androidx.core.animation.doOnEnd
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.use
 import androidx.core.net.toUri
@@ -67,11 +70,13 @@ import com.growse.android.io.github.hidroh.materialistic.data.HackerNewsClient
 import com.growse.android.io.github.hidroh.materialistic.data.Item
 import com.growse.android.io.github.hidroh.materialistic.data.WebItem
 import com.growse.android.io.github.hidroh.materialistic.item.ComposeActivity
+import com.growse.android.io.github.hidroh.materialistic.settings.Preferences
 import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.Theme.resolvePreferredTextSize
 import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.customTabsEnabled
 import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.getUsername
 import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.setUsername
 import com.growse.android.io.github.hidroh.materialistic.ui.AlertDialogBuilder
+import com.growse.android.io.github.hidroh.materialistic.ui.CustomTabsDelegate
 import com.growse.android.io.github.hidroh.materialistic.ui.FabAwareScrollBehavior
 import com.growse.android.io.github.hidroh.materialistic.web.OfflineWebActivity
 import com.growse.android.io.github.hidroh.materialistic.web.WebFragment
@@ -134,49 +139,54 @@ object AppUtils {
   @SuppressLint("ClickableViewAccessibility")
   fun setTextWithLinks(textView: TextView, html: CharSequence?) {
     textView.text = html
-    // TODO https://code.google.com/p/android/issues/detail?id=191430
-    textView.setOnTouchListener(
-        object : View.OnTouchListener {
-          private var downSpan: ClickableSpan? = null
-          private var downX = 0f
-          private var downY = 0f
-
-          override fun onTouch(v: View, event: MotionEvent): Boolean {
-            val action = event.action
-            if (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_UP) {
-              return false
-            }
-            val widget = v as TextView
-            var span = findSpanAt(widget, event.x, event.y)
-            if (action == MotionEvent.ACTION_DOWN) {
-              downSpan = span
-              downX = event.x
-              downY = event.y
-              if (span != null) {
-                // otherwise the enclosing RecyclerView can steal the gesture as a scroll
-                // on the tiny finger drift a real tap always has, turning the up event
-                // into a CANCEL before it ever reaches the check below
-                widget.parent?.requestDisallowInterceptTouchEvent(true)
-              }
-              return span != null
-            }
-            // A real finger practically never releases on the exact pixel it pressed, so a
-            // release that slips off a one-line-tall link's span would otherwise be dropped
-            // silently - fall back to the span under the initial press within touch slop.
-            if (span == null && isWithinTouchSlop(widget.context, downX, downY, event.x, event.y)) {
-              span = downSpan
-            }
-            downSpan = null
-            when (span) {
-              null -> return false
-              is URLSpan -> openWebUrlExternal(widget.context, null, span.url, null)
-              else -> span.onClick(widget)
-            }
-            return true
-          }
-        },
-    )
+    textView.setOnTouchListener(linkTouchListener())
   }
+
+  /**
+   * Opens the links of a TextView's text as they're tapped, taking those touches. For a view that
+   * needs its own touch listener as well, which would otherwise replace this one.
+   */
+  fun linkTouchListener(): View.OnTouchListener =
+      // TODO https://code.google.com/p/android/issues/detail?id=191430
+      object : View.OnTouchListener {
+        private var downSpan: ClickableSpan? = null
+        private var downX = 0f
+        private var downY = 0f
+
+        override fun onTouch(v: View, event: MotionEvent): Boolean {
+          val action = event.action
+          if (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_UP) {
+            return false
+          }
+          val widget = v as TextView
+          var span = findSpanAt(widget, event.x, event.y)
+          if (action == MotionEvent.ACTION_DOWN) {
+            downSpan = span
+            downX = event.x
+            downY = event.y
+            if (span != null) {
+              // otherwise the enclosing RecyclerView can steal the gesture as a scroll
+              // on the tiny finger drift a real tap always has, turning the up event
+              // into a CANCEL before it ever reaches the check below
+              widget.parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            return span != null
+          }
+          // A real finger practically never releases on the exact pixel it pressed, so a
+          // release that slips off a one-line-tall link's span would otherwise be dropped
+          // silently - fall back to the span under the initial press within touch slop.
+          if (span == null && isWithinTouchSlop(widget.context, downX, downY, event.x, event.y)) {
+            span = downSpan
+          }
+          downSpan = null
+          when (span) {
+            null -> return false
+            is URLSpan -> openWebUrlExternal(widget.context, null, span.url, null)
+            else -> span.onClick(widget)
+          }
+          return true
+        }
+      }
 
   private fun findSpanAt(widget: TextView, rawX: Float, rawY: Float): ClickableSpan? {
     val layout = widget.layout ?: return null
@@ -249,6 +259,42 @@ object AppUtils {
           true
         }
         .show()
+  }
+
+  /**
+   * How much of [view]'s top runs under the status bar, as lists do once the app bar scrolls away.
+   */
+  @JvmStatic
+  fun statusBarOverlap(view: View): Int {
+    val statusBar =
+        ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.statusBars())?.top
+            ?: 0
+    val location = IntArray(2).also { view.getLocationOnScreen(it) }
+    return (statusBar - location[1]).coerceAtLeast(0)
+  }
+
+  /** Outlines [view] briefly, so the target of a jump is clear. Plays once and clears itself. */
+  @JvmStatic
+  fun flashOutline(view: View) {
+    val context = view.context
+    val outline =
+        GradientDrawable().apply {
+          setStroke(
+              (2 * context.resources.displayMetrics.density).toInt(),
+              ContextCompat.getColor(context, getThemedResId(context, R.attr.colorAccent)),
+          )
+        }
+    view.foreground = outline
+    ObjectAnimator.ofInt(outline, "alpha", 255, 0).apply {
+      startDelay = 400
+      duration = 600
+      doOnEnd {
+        if (view.foreground === outline) {
+          view.foreground = null
+        }
+      }
+      start()
+    }
   }
 
   @JvmStatic
@@ -394,8 +440,17 @@ object AppUtils {
   @JvmStatic
   fun toggleFabAction(fab: FloatingActionButton, item: WebItem, commentMode: Boolean) {
     val context = fab.context
+    val openInBrowser = Preferences.articleButtonOpensBrowser(context)
+    if (!commentMode && openInBrowser && item.url?.toUri()?.host == HN_WEB_HOST) {
+      toggleFab(fab, false) // a text post has no page of its own to open
+      return
+    }
     fab.setImageResource(
-        if (commentMode) R.drawable.ic_reply_white_24dp else R.drawable.ic_zoom_out_map_white_24dp,
+        when {
+          commentMode -> R.drawable.ic_reply_white_24dp
+          openInBrowser -> R.drawable.ic_open_in_browser_white_24dp
+          else -> R.drawable.ic_zoom_out_map_white_24dp
+        },
     )
     fab.setOnClickListener {
       if (commentMode) {
@@ -404,6 +459,8 @@ object AppUtils {
                 .putExtra(ComposeActivity.EXTRA_PARENT_ID, item.id)
                 .putExtra(ComposeActivity.EXTRA_PARENT_TEXT, (item as? Item)?.text),
         )
+      } else if (openInBrowser) {
+        openWebUrlExternal(context, item, item.url, null)
       } else {
         LocalBroadcastManager.getInstance(context)
             .sendBroadcast(
@@ -509,8 +566,12 @@ object AppUtils {
       session: CustomTabsSession?,
   ): Intent {
     val uri = url?.toUri()
+    // Pinning the browser stops verified app links (X, YouTube...) from taking web links over
+    val browser =
+        if (Preferences.appLinksEnabled(context)) null
+        else CustomTabsDelegate.getDefaultBrowser(context)
     if (!customTabsEnabled(context)) {
-      return Intent(Intent.ACTION_VIEW, uri)
+      return Intent(Intent.ACTION_VIEW, uri).setPackage(browser)
     }
     val builder =
         CustomTabsIntent.Builder(session)
@@ -533,7 +594,7 @@ object AppUtils {
           ),
       )
     }
-    return builder.build().intent.setData(uri)
+    return builder.build().intent.setData(uri).setPackage(browser)
   }
 
   @JvmStatic

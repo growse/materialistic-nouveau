@@ -23,6 +23,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.text.method.LinkMovementMethod
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
@@ -144,6 +145,16 @@ class ItemActivity : ThemedActivity(), ItemFragment.ItemChangedListener {
                     Intent(WebFragment.ACTION_FULLSCREEN)
                         .putExtra(WebFragment.EXTRA_FULLSCREEN, false),
                 )
+          } else if (currentPage<BackInterceptor>()?.onBackPressed() == true) {
+            // the article went back in its own history
+          } else if (
+              Preferences.backToCommentsEnabled(this@ItemActivity) &&
+                  ::viewPager.isInitialized &&
+                  viewPager.currentItem != 0
+          ) {
+            // back to the comments first, header and tabs in view
+            viewPager.currentItem = 0
+            appBar.setExpanded(true, true)
           } else {
             isEnabled = false
             onBackPressedDispatcher.onBackPressed()
@@ -167,6 +178,11 @@ class ItemActivity : ThemedActivity(), ItemFragment.ItemChangedListener {
     systemUiHelper = SystemUiHelper(window)
     replyButton = findViewById(R.id.reply_button)
     navButton = findViewById(R.id.navigation_button)
+    if (Preferences.navigationAtRight(this)) {
+      // in the corner, under the reply button (ItemPagerAdapter lifts that out of its way)
+      (navButton.layoutParams as CoordinatorLayout.LayoutParams).gravity =
+          Gravity.END or Gravity.BOTTOM
+    }
     navButton.setNavigable { direction ->
       // the callback only fires once the pager has an adapter
       navigate(direction, appBar, adapter!!.getItem(0) as Navigable)
@@ -177,6 +193,7 @@ class ItemActivity : ThemedActivity(), ItemFragment.ItemChangedListener {
     appBar = findViewById(R.id.appbar)
     tabLayout = findViewById(R.id.tab_layout)
     viewPager = findViewById(R.id.view_pager)
+    viewPager.swipeBackEnabled = Preferences.swipeBackEnabled(this)
     AppUtils.toggleFab(navButton, false)
     AppUtils.toggleFab(replyButton, false)
     MaterialisticDatabase.getInstance(this).liveData.observe(this, favoriteObserver)
@@ -382,21 +399,43 @@ class ItemActivity : ThemedActivity(), ItemFragment.ItemChangedListener {
         },
     )
     if (story.isStoryType && externalBrowser && !hasText) {
-      findViewById<TextView>(R.id.button_article).apply {
-        isVisible = true
-        setOnClickListener {
-          AppUtils.openWebUrlExternal(
-              this@ItemActivity,
-              story,
-              story.url,
-              customTabsDelegate.session,
-          )
-        }
-      }
+      addExternalArticleTab(story)
     }
     if (fullscreen) {
       applyFullscreen()
     }
+  }
+
+  /**
+   * With the external browser on, the pager holds only the comments, so the article gets a tab that
+   * opens the browser rather than a page, and the comments tab stays selected.
+   */
+  private fun addExternalArticleTab(story: WebItem) {
+    val commentsTab = tabLayout.getTabAt(0) ?: return
+    // an icon would stack above the label and make this tab taller than the comments tab
+    val articleTab = tabLayout.newTab().setText(R.string.article_external)
+    tabLayout.addTab(articleTab, false)
+    tabLayout.addOnTabSelectedListener(
+        object : TabLayout.OnTabSelectedListener {
+          override fun onTabSelected(tab: TabLayout.Tab) {
+            if (tab !== articleTab) {
+              return
+            }
+            AppUtils.openWebUrlExternal(
+                this@ItemActivity,
+                story,
+                story.url,
+                customTabsDelegate.session,
+            )
+            // posted: selecting from inside the selection callback confuses the other listeners
+            tabLayout.post { commentsTab.select() }
+          }
+
+          override fun onTabUnselected(tab: TabLayout.Tab) {}
+
+          override fun onTabReselected(tab: TabLayout.Tab) {}
+        },
+    )
   }
 
   private fun bindTitle(story: WebItem) {

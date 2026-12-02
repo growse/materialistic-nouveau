@@ -150,9 +150,10 @@ class CustomTabsDelegate {
      * Returns the package name of the default browser on the device
      *
      * @param context Context
-     * @return The package name of the default browser
+     * @return The package name of the default browser, or null if none is set
      */
-    private fun getDefaultBrowser(context: Context): String? {
+    @JvmStatic
+    fun getDefaultBrowser(context: Context): String? {
       val browserIntent = Intent(Intent.ACTION_VIEW, "http://example.com/".toUri())
       val pm = context.packageManager
       val resolveInfo =
@@ -160,7 +161,8 @@ class CustomTabsDelegate {
               ?: // If no default browser could be found
               return null
 
-      return resolveInfo.activityInfo.packageName
+      // with no default chosen, the system's app chooser resolves instead
+      return resolveInfo.activityInfo.packageName.takeUnless { it == "android" }
     }
 
     /**

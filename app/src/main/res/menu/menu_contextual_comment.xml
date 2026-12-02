@@ -25,4 +25,7 @@
     <item
         android:id="@id/menu_contextual_share"
         android:title="@string/share" />
+    <item
+        android:id="@id/menu_contextual_thread_top"
+        android:title="@string/thread_top" />
 </menu>
