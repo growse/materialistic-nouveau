@@ -8,7 +8,6 @@ import android.net.ConnectivityManager
 import android.net.NetworkInfo
 import com.growse.android.io.github.hidroh.materialistic.data.AlgoliaClient
 import com.growse.android.io.github.hidroh.materialistic.data.HackerNewsClient
-import com.growse.android.io.github.hidroh.materialistic.data.ReadabilityClient
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import okhttp3.Interceptor
@@ -68,7 +67,6 @@ class NetworkModuleTest :
 
           val hackerNews = "https://${HackerNewsClient.HOST}/v0/topstories.json"
           val algolia = "https://${AlgoliaClient.HOST}/api/v1/search"
-          val readability = "https://${ReadabilityClient.HOST}/parser"
           val elsewhere = "https://example.com/article"
 
           "responses from the HN API are cacheable for 30 minutes whatever the server says" {
@@ -81,12 +79,6 @@ class NetworkModuleTest :
             val (_, response) = send(NetworkModule.CacheOverrideNetworkInterceptor(), algolia)
 
             response.cacheControl.maxAgeSeconds shouldBe 30 * 60
-          }
-
-          "readability responses are cacheable for a day" {
-            val (_, response) = send(NetworkModule.CacheOverrideNetworkInterceptor(), readability)
-
-            response.cacheControl.maxAgeSeconds shouldBe 24 * 60 * 60
           }
 
           "other hosts keep the caching their server asked for" {
