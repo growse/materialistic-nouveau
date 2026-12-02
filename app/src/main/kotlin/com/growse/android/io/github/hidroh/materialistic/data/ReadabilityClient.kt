@@ -126,10 +126,16 @@ interface ReadabilityClient {
         if (source.request(MAX_BYTES + 1)) {
           return null
         }
-        val html = source.buffer.readString(body.contentType()?.charset() ?: Charsets.UTF_8)
         // after any redirects, so relative links and images resolve against the page served
         val baseUrl = response.request.url.toString()
-        val content = Readability4J(baseUrl, html).parse().content ?: return null
+        // with no charset in the header, jsoup reads it from a BOM or <meta>, as a browser would
+        val document =
+            Jsoup.parse(
+                source.buffer.inputStream(),
+                body.contentType()?.charset()?.name(),
+                baseUrl,
+            )
+        val content = Readability4J(baseUrl, document).parse().content ?: return null
         // heading permalinks ("#", "¶") are noise once the site's styling is gone
         return Jsoup.parseBodyFragment(content)
             .apply {
