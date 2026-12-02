@@ -24,6 +24,7 @@ import javax.inject.Inject
 import javax.inject.Named
 import net.dankito.readability4j.Readability4J
 import okhttp3.Call
+import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
@@ -113,10 +114,20 @@ interface ReadabilityClient {
               .header("User-Agent", WebSettings.getDefaultUserAgent(context))
               .build()
       callFactory.newCall(request).execute().use { response ->
-        if (!response.isSuccessful) {
+        val body = response.body
+        if (!response.isSuccessful || !isHtml(body.contentType())) {
           return null
         }
-        val content = Readability4J(url, response.body.string()).parse().content ?: return null
+        // a story can link to anything; don't pull a large file into memory to find no article
+        if (body.contentLength() > MAX_BYTES) {
+          return null
+        }
+        val source = body.source()
+        if (source.request(MAX_BYTES + 1)) {
+          return null
+        }
+        val html = source.buffer.readString(body.contentType()?.charset() ?: Charsets.UTF_8)
+        val content = Readability4J(url, html).parse().content ?: return null
         // heading permalinks ("#", "¶") are noise once the site's styling is gone
         return Jsoup.parseBodyFragment(content)
             .apply {
@@ -133,6 +144,13 @@ interface ReadabilityClient {
 
     companion object {
       private const val EMPTY_CONTENT = "<div></div>"
+      private const val MAX_BYTES = 5L * 1024 * 1024
+
+      // a missing type is let through: some servers send HTML without one
+      private fun isHtml(type: MediaType?): Boolean =
+          type == null ||
+              (type.type == "text" && type.subtype == "html") ||
+              (type.type == "application" && type.subtype == "xhtml+xml")
     }
   }
 }
