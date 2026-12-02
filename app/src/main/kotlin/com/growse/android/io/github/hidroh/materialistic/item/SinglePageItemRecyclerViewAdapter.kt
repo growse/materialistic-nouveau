@@ -42,6 +42,7 @@ import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.co
 import com.growse.android.io.github.hidroh.materialistic.ui.AlertDialogBuilder
 import com.growse.android.io.github.hidroh.materialistic.ui.Navigable
 import com.growse.android.io.github.hidroh.materialistic.ui.ResourcesProvider
+import com.growse.android.io.github.hidroh.materialistic.util.AppUtils
 import com.growse.android.io.github.hidroh.materialistic.util.AppUtils.getDimensionInDp
 import com.growse.android.io.github.hidroh.materialistic.widget.PopupMenu
 
@@ -394,7 +395,7 @@ class SinglePageItemRecyclerViewAdapter(
     holder.itemView.setOnClickListener { toggle() }
     holder.contentView.setOnClickListener { toggle() }
     toggleOnTap(holder.postedTextView, toggle)
-    toggleOnTap(holder.contentTextView, toggle)
+    toggleOnTap(holder.contentTextView, toggle, AppUtils.linkTouchListener())
   }
 
   /** Every reply under [item], as far as they have loaded. */
@@ -406,10 +407,17 @@ class SinglePageItemRecyclerViewAdapter(
    * Runs [onTap] on a single tap of [view] that isn't on a link or ending a selection. A click
    * listener won't do: selectable text takes focus on the first tap instead of clicking. The
    * detector only watches, so selection, long press and links behave as before.
+   *
+   * A view has one touch listener, so one that opens links, as the comment text's does, is passed
+   * as [links] to keep it: it sees each touch first, and those it takes never toggle.
    */
   // accessibility clicks go through the row's own click listener; this only watches touches
   @SuppressLint("ClickableViewAccessibility")
-  private fun toggleOnTap(view: TextView, onTap: () -> Unit) {
+  private fun toggleOnTap(
+      view: TextView,
+      onTap: () -> Unit,
+      links: View.OnTouchListener? = null,
+  ) {
     val detector =
         GestureDetector(
             view.context,
@@ -424,7 +432,10 @@ class SinglePageItemRecyclerViewAdapter(
               }
             },
         )
-    view.setOnTouchListener { _, event ->
+    view.setOnTouchListener { v, event ->
+      if (links?.onTouch(v, event) == true) {
+        return@setOnTouchListener true
+      }
       detector.onTouchEvent(event)
       false
     }

@@ -139,49 +139,54 @@ object AppUtils {
   @SuppressLint("ClickableViewAccessibility")
   fun setTextWithLinks(textView: TextView, html: CharSequence?) {
     textView.text = html
-    // TODO https://code.google.com/p/android/issues/detail?id=191430
-    textView.setOnTouchListener(
-        object : View.OnTouchListener {
-          private var downSpan: ClickableSpan? = null
-          private var downX = 0f
-          private var downY = 0f
-
-          override fun onTouch(v: View, event: MotionEvent): Boolean {
-            val action = event.action
-            if (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_UP) {
-              return false
-            }
-            val widget = v as TextView
-            var span = findSpanAt(widget, event.x, event.y)
-            if (action == MotionEvent.ACTION_DOWN) {
-              downSpan = span
-              downX = event.x
-              downY = event.y
-              if (span != null) {
-                // otherwise the enclosing RecyclerView can steal the gesture as a scroll
-                // on the tiny finger drift a real tap always has, turning the up event
-                // into a CANCEL before it ever reaches the check below
-                widget.parent?.requestDisallowInterceptTouchEvent(true)
-              }
-              return span != null
-            }
-            // A real finger practically never releases on the exact pixel it pressed, so a
-            // release that slips off a one-line-tall link's span would otherwise be dropped
-            // silently - fall back to the span under the initial press within touch slop.
-            if (span == null && isWithinTouchSlop(widget.context, downX, downY, event.x, event.y)) {
-              span = downSpan
-            }
-            downSpan = null
-            when (span) {
-              null -> return false
-              is URLSpan -> openWebUrlExternal(widget.context, null, span.url, null)
-              else -> span.onClick(widget)
-            }
-            return true
-          }
-        },
-    )
+    textView.setOnTouchListener(linkTouchListener())
   }
+
+  /**
+   * Opens the links of a TextView's text as they're tapped, taking those touches. For a view that
+   * needs its own touch listener as well, which would otherwise replace this one.
+   */
+  fun linkTouchListener(): View.OnTouchListener =
+      // TODO https://code.google.com/p/android/issues/detail?id=191430
+      object : View.OnTouchListener {
+        private var downSpan: ClickableSpan? = null
+        private var downX = 0f
+        private var downY = 0f
+
+        override fun onTouch(v: View, event: MotionEvent): Boolean {
+          val action = event.action
+          if (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_UP) {
+            return false
+          }
+          val widget = v as TextView
+          var span = findSpanAt(widget, event.x, event.y)
+          if (action == MotionEvent.ACTION_DOWN) {
+            downSpan = span
+            downX = event.x
+            downY = event.y
+            if (span != null) {
+              // otherwise the enclosing RecyclerView can steal the gesture as a scroll
+              // on the tiny finger drift a real tap always has, turning the up event
+              // into a CANCEL before it ever reaches the check below
+              widget.parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            return span != null
+          }
+          // A real finger practically never releases on the exact pixel it pressed, so a
+          // release that slips off a one-line-tall link's span would otherwise be dropped
+          // silently - fall back to the span under the initial press within touch slop.
+          if (span == null && isWithinTouchSlop(widget.context, downX, downY, event.x, event.y)) {
+            span = downSpan
+          }
+          downSpan = null
+          when (span) {
+            null -> return false
+            is URLSpan -> openWebUrlExternal(widget.context, null, span.url, null)
+            else -> span.onClick(widget)
+          }
+          return true
+        }
+      }
 
   private fun findSpanAt(widget: TextView, rawX: Float, rawY: Float): ClickableSpan? {
     val layout = widget.layout ?: return null
