@@ -22,5 +22,6 @@
 
 -dontwarn com.google.j2objc.annotations.**
 
-# Readability4J logs through slf4j, which the app does not ship
+# Readability4J brings in slf4j-api, which refers to a logging backend (org.slf4j.impl)
+# the app does not ship; without one, slf4j logs nothing
 -dontwarn org.slf4j.**
