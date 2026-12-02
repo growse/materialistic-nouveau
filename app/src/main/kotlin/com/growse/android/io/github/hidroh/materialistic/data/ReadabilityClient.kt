@@ -32,7 +32,6 @@ import rx.Observable
 import rx.Scheduler
 import rx.functions.Action1
 import rx.functions.Func1
-import rx.schedulers.Schedulers
 
 interface ReadabilityClient {
   fun interface Callback {
@@ -40,8 +39,6 @@ interface ReadabilityClient {
   }
 
   fun parse(itemId: String?, url: String?, callback: Callback)
-
-  @WorkerThread fun parse(itemId: String?, url: String?)
 
   /**
    * Extracts an article on the device with Readability4J, a port of the Readability.js behind
@@ -77,18 +74,6 @@ interface ReadabilityClient {
           )
           .observeOn(mainThreadScheduler)
           .subscribe(Action1 { content: String? -> callback.onResponse(content) })
-    }
-
-    @WorkerThread
-    override fun parse(itemId: String?, url: String?) {
-      Observable.defer<String?> { fromCache(itemId) }
-          .subscribeOn(Schedulers.immediate())
-          .switchIfEmpty(fromNetwork(itemId, url))
-          .map<String?>(
-              Func1 { content: String? -> if (content == EMPTY_CONTENT) null else content },
-          )
-          .observeOn(Schedulers.immediate())
-          .subscribe()
     }
 
     private fun fromNetwork(itemId: String?, url: String?): Observable<String?> {
