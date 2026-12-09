@@ -23,7 +23,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.text.method.LinkMovementMethod
 import android.util.TypedValue
-import android.view.Gravity
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
@@ -178,11 +177,8 @@ class ItemActivity : ThemedActivity(), ItemFragment.ItemChangedListener {
     systemUiHelper = SystemUiHelper(window)
     replyButton = findViewById(R.id.reply_button)
     navButton = findViewById(R.id.navigation_button)
-    if (Preferences.navigationAtRight(this)) {
-      // in the corner, under the reply button (ItemPagerAdapter lifts that out of its way)
-      (navButton.layoutParams as CoordinatorLayout.LayoutParams).gravity =
-          Gravity.END or Gravity.BOTTOM
-    }
+    // bottom right if so set; ItemPagerAdapter then lifts the reply button out of its way
+    navButton.applyPositionPreference()
     navButton.setNavigable { direction ->
       // the callback only fires once the pager has an adapter
       navigate(direction, appBar, adapter!!.getItem(0) as Navigable)

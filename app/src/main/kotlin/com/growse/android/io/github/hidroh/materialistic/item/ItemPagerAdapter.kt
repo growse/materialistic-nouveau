@@ -28,7 +28,6 @@ import com.google.android.material.tabs.TabLayout.OnTabSelectedListener
 import com.growse.android.io.github.hidroh.materialistic.R
 import com.growse.android.io.github.hidroh.materialistic.data.Item
 import com.growse.android.io.github.hidroh.materialistic.data.WebItem
-import com.growse.android.io.github.hidroh.materialistic.settings.Preferences
 import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.StoryViewMode
 import com.growse.android.io.github.hidroh.materialistic.settings.Preferences.navigationEnabled
 import com.growse.android.io.github.hidroh.materialistic.ui.LazyLoadFragment
@@ -36,6 +35,7 @@ import com.growse.android.io.github.hidroh.materialistic.ui.Scrollable
 import com.growse.android.io.github.hidroh.materialistic.util.AppUtils.toggleFab
 import com.growse.android.io.github.hidroh.materialistic.util.AppUtils.toggleFabAction
 import com.growse.android.io.github.hidroh.materialistic.web.WebFragment
+import com.growse.android.io.github.hidroh.materialistic.widget.NavFloatingActionButton
 import kotlin.math.min
 
 class ItemPagerAdapter(private val context: Context, fm: FragmentManager, builder: Builder) :
@@ -123,7 +123,7 @@ class ItemPagerAdapter(private val context: Context, fm: FragmentManager, builde
     val navigationShown = isComments && navigationEnabled(navigationFab.context)
     toggleFab(navigationFab, navigationShown)
     // stack the reply button above the navigation button when they share the corner
-    val stacked = navigationShown && Preferences.navigationAtRight(navigationFab.context)
+    val stacked = navigationShown && (navigationFab as? NavFloatingActionButton)?.isInCorner == true
     val resources = genericFab.resources
     genericFab
         .animate()

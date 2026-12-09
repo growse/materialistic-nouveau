@@ -24,12 +24,14 @@ import android.os.Vibrator
 import android.util.AttributeSet
 import android.util.DisplayMetrics
 import android.view.GestureDetector.SimpleOnGestureListener
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.GestureDetectorCompat
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.snackbar.Snackbar
@@ -227,6 +229,22 @@ constructor(
     }
   }
 
+  /** Moves the button to the bottom right, under the reply button, if the preference says so. */
+  fun applyPositionPreference() {
+    if (Preferences.navigationAtRight(context)) {
+      (layoutParams as CoordinatorLayout.LayoutParams).gravity = CORNER_GRAVITY
+    }
+  }
+
+  /**
+   * Whether the button sits in the bottom-right corner, where it shares the reply button's spot: it
+   * was put there and has not since been dragged somewhere of its own.
+   */
+  val isInCorner: Boolean
+    get() =
+        (layoutParams as? CoordinatorLayout.LayoutParams)?.gravity == CORNER_GRAVITY &&
+            preferences?.contains(mPreferenceX) != true
+
   override fun onGlobalLayout() {
     restorePosition()
     stopObservingViewTree()
@@ -291,6 +309,7 @@ constructor(
     }
 
   companion object {
+    private const val CORNER_GRAVITY = Gravity.END or Gravity.BOTTOM
     private const val APP_PACKAGE = "com.growse.android.io.github.hidroh.materialistic"
     private const val PREFERENCES_FAB = "_fab"
     private const val PREFERENCES_FAB_X = "%1\$s_%2\$d_%3\$d_x"

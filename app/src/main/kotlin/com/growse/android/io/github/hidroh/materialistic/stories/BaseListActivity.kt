@@ -174,6 +174,7 @@ abstract class BaseListActivity : DrawerActivity(), MultiPaneListener {
       viewPager.swipeBackEnabled = Preferences.swipeBackEnabled(this)
       replyButton = findViewById(R.id.reply_button)
       navButton = findViewById(R.id.navigation_button)
+      navButton.applyPositionPreference()
       navButton.setNavigable { direction ->
         // if callback is fired navigable should not be null
         ((viewPager.adapter as ItemPagerAdapter).getItem(0) as Navigable).onNavigate(direction)
