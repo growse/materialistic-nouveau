@@ -37,7 +37,10 @@ constructor(
     private val callFactory: Call.Factory,
     @param:ApplicationContext private val context: Context,
 ) {
-  /** A comment as its page shows it; [kids] are its replies in the page's order. */
+  /**
+   * A comment as its page shows it; [kids] are its replies in the page's order. [kidsComplete] is
+   * false when its replies may carry on past the last page fetched, so [kids] may be short.
+   */
   data class Comment(
       val id: Long,
       val parent: Long,
@@ -47,6 +50,7 @@ constructor(
       val dead: Boolean,
       val deleted: Boolean,
       val kids: MutableList<Long> = mutableListOf(),
+      var kidsComplete: Boolean = true,
   ) {
     /** The comment as the API would give it, to populate an item with. */
     fun toItem(): Item =
@@ -93,8 +97,9 @@ constructor(
     }
   }
 
+  @VisibleForTesting
   @WorkerThread
-  private fun load(
+  internal fun load(
       storyId: String,
       expected: Int,
       budgetMillis: Long,
@@ -111,19 +116,27 @@ constructor(
         if (System.currentTimeMillis() + PAGE_GAP_MILLIS > deadline) break
         Thread.sleep(PAGE_GAP_MILLIS)
       }
-      val html = get(url, userAgent) ?: return if (page == 0) null else comments
+      val html = get(url, userAgent)
+      if (html == null) {
+        if (page == 0) return null else break
+      }
       val before = comments.size
       val result = parse(html, storyId.toLong(), comments, parents)
       if (result.rows > 0 && result.parsed == 0 && comments.size == before) {
-        return if (page == 0) null else comments // rows it can't read: the markup changed
+        if (page == 0) return null else break // rows it can't read: the markup changed
       }
       if (page == 0 && result.rows == 0 && expected > 0) {
         return null // comments expected but none on the page: not a page this understands
       }
       page++
+      url = result.next
       // a page that added nothing new is a repeat, so later ones would be too
       if (comments.size == before || comments.size >= expected) break
-      url = result.next
+    }
+    if (url != null && comments.size < expected) {
+      // Stopped short. Pages run in thread order, so only the comments still open at the end of
+      // the last one, the latest at each indent, can have replies on the pages not fetched.
+      parents.forEach { comments[it]?.kidsComplete = false }
     }
     return comments
   }

@@ -1,8 +1,14 @@
 package com.growse.android.io.github.hidroh.materialistic.data
 
+import android.content.Context
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.mockito.kotlin.mock
 
 class HackerNewsWebThreadTest :
     StringSpec(
@@ -94,6 +100,54 @@ class HackerNewsWebThreadTest :
             first.next shouldBe "https://news.ycombinator.com/item?id=1&p=2"
             comments.keys.toList() shouldContainExactly listOf(31L, 32L, 33L, 34L)
             comments.getValue(32).kids shouldContainExactly listOf(33L)
+          }
+
+          /** A thread whose requests get [pages] in turn, without going to the network. */
+          fun webThread(vararg pages: String): HackerNewsWebThread {
+            val responses = pages.iterator()
+            val client =
+                OkHttpClient.Builder()
+                    .addInterceptor { chain ->
+                      Response.Builder()
+                          .request(chain.request())
+                          .protocol(Protocol.HTTP_1_1)
+                          .code(200)
+                          .message("OK")
+                          .body(responses.next().toResponseBody())
+                          .build()
+                    }
+                    .build()
+            return HackerNewsWebThread(client, mock<Context>())
+          }
+
+          "marks comments whose replies may carry on past the last page fetched" {
+            val thread =
+                webThread(
+                    page(
+                        row(41, 0, "lee", "Closed"),
+                        row(42, 1, "max", "Closed reply"),
+                        row(43, 0, "ned", "Open"),
+                        row(44, 1, "oli", "Open reply"),
+                        more = "item?id=1&p=2",
+                    ),
+                )
+
+            // no budget for a second page, so the thread stops after the first
+            val comments = thread.load("1", expected = 10, budgetMillis = 0, userAgent = null)!!
+
+            comments.keys.toList() shouldContainExactly listOf(41L, 42L, 43L, 44L)
+            comments.getValue(41).kidsComplete shouldBe true
+            comments.getValue(42).kidsComplete shouldBe true
+            comments.getValue(43).kidsComplete shouldBe false
+            comments.getValue(44).kidsComplete shouldBe false
+          }
+
+          "marks every comment whole when the thread ends on the page" {
+            val thread = webThread(page(row(51, 0, "pat", "Only"), row(52, 1, "quin", "Reply")))
+
+            val comments = thread.load("1", expected = 10, budgetMillis = 0, userAgent = null)!!
+
+            comments.values.map { it.kidsComplete } shouldContainExactly listOf(true, true)
           }
 
           "reads times with or without epoch seconds" {

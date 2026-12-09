@@ -293,15 +293,18 @@ class ItemFragment : LazyLoadFragment(), Scrollable, Navigable {
   }
 
   /**
-   * Fills in the items [comments] has, and their replies. Any it hasn't, such as dead comments or
-   * those past the pages fetched, load from the API as their rows bind.
+   * Fills in the items [comments] has, and their replies. Any it hasn't, such as those past the
+   * pages fetched, load from the API as their rows bind, and so does any whose replies may carry on
+   * past them: populated, its reply list would be taken as whole and the rest never fetched. The
+   * page leaves out dead comments its reader can't see, so a dead reply under a comment filled in
+   * from it doesn't show; one on the story itself still loads from the API.
    */
   private fun populateFromPage(
       kids: Array<out Item>,
       comments: Map<Long, HackerNewsWebThread.Comment>,
   ) {
     for (kid in kids) {
-      val comment = comments[kid.longId] ?: continue
+      val comment = comments[kid.longId]?.takeIf { it.kidsComplete } ?: continue
       kid.populate(comment.toItem())
       populateFromPage(kid.kidItems, comments)
     }
