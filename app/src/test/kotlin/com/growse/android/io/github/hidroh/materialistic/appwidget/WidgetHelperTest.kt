@@ -15,6 +15,7 @@ import org.mockito.Mockito.mockConstruction
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
@@ -50,7 +51,7 @@ class WidgetHelperTest :
                 }
           }
 
-          "update registers an explicit mutable PendingIntent template on android.R.id.list" {
+          "update registers an explicit mutable item template and a per-widget title intent" {
             val appWidgetId = 42
             val context: Context = mock()
             val prefs: SharedPreferences = mock()
@@ -102,7 +103,8 @@ class WidgetHelperTest :
                             }
                             .thenReturn(otherPendingIntent)
 
-                        WidgetHelper(context).update(appWidgetId)
+                        WidgetHelper(context, Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+                            .update(appWidgetId)
 
                         val expectedIntent = itemTemplateIntent!!
                         pendingIntents.verify {
@@ -110,7 +112,15 @@ class WidgetHelperTest :
                               context,
                               appWidgetId,
                               expectedIntent,
-                              WidgetHelper.itemTemplateFlags(),
+                              PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                          )
+                        }
+                        pendingIntents.verify {
+                          PendingIntent.getActivity(
+                              eq(context),
+                              eq(appWidgetId),
+                              argThat { this !== expectedIntent },
+                              eq(PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
                           )
                         }
                         val remoteViews = remoteViewsConstruction.constructed().single()

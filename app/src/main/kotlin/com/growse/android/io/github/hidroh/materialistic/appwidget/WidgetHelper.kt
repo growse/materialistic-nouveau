@@ -41,13 +41,16 @@ import com.growse.android.io.github.hidroh.materialistic.search.SearchActivity
 import com.growse.android.io.github.hidroh.materialistic.stories.BestActivity
 import java.util.Locale
 
-internal class WidgetHelper(private val mContext: Context) {
-  private val mAppWidgetManager: AppWidgetManager
-  private val mAlarmManager: AlarmManager?
+internal class WidgetHelper(
+    private val context: Context,
+    private val sdkInt: Int = Build.VERSION.SDK_INT,
+) {
+  private val appWidgetManager: AppWidgetManager
+  private val alarmManager: AlarmManager?
 
   init {
-    mAppWidgetManager = AppWidgetManager.getInstance(mContext)
-    mAlarmManager = mContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager?
+    appWidgetManager = AppWidgetManager.getInstance(context)
+    alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager?
   }
 
   fun configure(appWidgetId: Int) {
@@ -58,19 +61,19 @@ internal class WidgetHelper(private val mContext: Context) {
   fun update(appWidgetId: Int) {
     val config =
         WidgetConfig.createWidgetConfig(
-            mContext,
+            context,
             getConfig(appWidgetId, R.string.pref_widget_theme),
             getConfig(appWidgetId, R.string.pref_widget_section),
             getConfig(appWidgetId, R.string.pref_widget_query),
         )
-    val remoteViews = RemoteViews(mContext.packageName, config.widgetLayout)
-    updateTitle(remoteViews, config)
+    val remoteViews = RemoteViews(context.packageName, config.widgetLayout)
+    updateTitle(appWidgetId, remoteViews, config)
     updateCollection(appWidgetId, remoteViews, config)
-    mAppWidgetManager.updateAppWidget(appWidgetId, remoteViews)
+    appWidgetManager.updateAppWidget(appWidgetId, remoteViews)
   }
 
   fun refresh(appWidgetId: Int) {
-    mAppWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, android.R.id.list)
+    appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, android.R.id.list)
     update(appWidgetId)
   }
 
@@ -88,7 +91,7 @@ internal class WidgetHelper(private val mContext: Context) {
         JobInfo.Builder(
                 appWidgetId,
                 ComponentName(
-                    mContext.packageName,
+                    context.packageName,
                     WidgetRefreshJobService::class.java.name,
                 ),
             )
@@ -103,33 +106,35 @@ internal class WidgetHelper(private val mContext: Context) {
   }
 
   private val jobScheduler: JobScheduler?
-    get() = mContext.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler?
+    get() = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler?
 
   private fun getConfig(appWidgetId: Int, @StringRes key: Int): String? {
-    return mContext
+    return context
         .getSharedPreferences(getConfigName(appWidgetId), Context.MODE_PRIVATE)
-        .getString(mContext.getString(key), null)
+        .getString(context.getString(key), null)
   }
 
   private fun clearConfig(appWidgetId: Int) {
-    mContext.getSharedPreferences(getConfigName(appWidgetId), Context.MODE_PRIVATE).edit { clear() }
+    context.getSharedPreferences(getConfigName(appWidgetId), Context.MODE_PRIVATE).edit { clear() }
   }
 
-  private fun updateTitle(remoteViews: RemoteViews, config: WidgetConfig) {
+  private fun updateTitle(appWidgetId: Int, remoteViews: RemoteViews, config: WidgetConfig) {
     remoteViews.setTextViewText(R.id.title, config.title)
     remoteViews.setOnClickPendingIntent(
         R.id.title,
+        // Request code per widget, and FLAG_UPDATE_CURRENT, so each search widget's title keeps its
+        // own query: PendingIntent equality ignores extras.
         PendingIntent.getActivity(
-            mContext,
-            0,
+            context,
+            appWidgetId,
             if (config.customQuery)
-                Intent(mContext, config.destination).putExtra(SearchManager.QUERY, config.title)
+                Intent(context, config.destination).putExtra(SearchManager.QUERY, config.title)
             else
                 Intent(
-                    mContext,
+                    context,
                     config.destination,
                 ),
-            PendingIntent.FLAG_IMMUTABLE,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         ),
     )
   }
@@ -138,7 +143,7 @@ internal class WidgetHelper(private val mContext: Context) {
     remoteViews.setTextViewText(
         R.id.subtitle,
         DateUtils.formatDateTime(
-            mContext,
+            context,
             System.currentTimeMillis(),
             DateUtils.FORMAT_ABBREV_ALL or DateUtils.FORMAT_SHOW_TIME,
         ),
@@ -148,7 +153,7 @@ internal class WidgetHelper(private val mContext: Context) {
         createRefreshPendingIntent(appWidgetId),
     )
     val intent =
-        Intent(mContext, WidgetService::class.java)
+        Intent(context, WidgetService::class.java)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
             .putExtra(WidgetService.EXTRA_CUSTOM_QUERY, config.customQuery)
             .putExtra(WidgetService.EXTRA_SECTION, config.section)
@@ -166,20 +171,20 @@ internal class WidgetHelper(private val mContext: Context) {
     // Template PendingIntents must be mutable so RemoteViews fill-in intents can attach the item
     // URI, and explicit so Android 14+ permits FLAG_MUTABLE.
     return PendingIntent.getActivity(
-        mContext,
+        context,
         appWidgetId,
-        createItemTemplateIntent(mContext),
-        itemTemplateFlags(),
+        createItemTemplateIntent(context),
+        itemTemplateFlags(sdkInt),
     )
   }
 
   private fun createRefreshPendingIntent(appWidgetId: Int): PendingIntent? {
     return PendingIntent.getBroadcast(
-        mContext,
+        context,
         appWidgetId,
         Intent(WidgetProvider.ACTION_REFRESH_WIDGET)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-            .setPackage(mContext.packageName),
+            .setPackage(context.packageName),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
   }
