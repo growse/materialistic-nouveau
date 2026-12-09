@@ -548,10 +548,6 @@ class SinglePageItemRecyclerViewAdapter(
     }
 
     /**
-     * Expands every loaded reply the reader hasn't collapsed, so a fetched thread shows whole
-     * rather than opening a level per frame as its rows bind.
-     */
-    /**
      * Expands [item] and every loaded reply under it the reader hasn't collapsed.
      *
      * @return the index the replies start at, and how many were inserted
@@ -570,6 +566,10 @@ class SinglePageItemRecyclerViewAdapter(
       return start to list.size - before
     }
 
+    /**
+     * Expands every loaded reply the reader hasn't collapsed, so a fetched thread shows whole
+     * rather than opening a level per frame as its rows bind.
+     */
     fun expandAll() {
       var i = 0
       while (i < list.size) { // grows as replies are inserted after their parent
