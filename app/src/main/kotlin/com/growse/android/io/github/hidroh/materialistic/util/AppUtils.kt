@@ -92,6 +92,7 @@ object AppUtils {
   private const val HOST_ITEM = "item"
   private const val HOST_USER = "user"
   private val HN_WEB_HOST by lazy { HackerNewsClient.BASE_WEB_URL.toUri().host }
+  private val WEB_SCHEMES = setOf("http", "https")
 
   @JvmStatic
   fun openWebUrlExternal(
@@ -566,6 +567,10 @@ object AppUtils {
       session: CustomTabsSession?,
   ): Intent {
     val uri = url?.toUri()
+    if (uri?.scheme?.lowercase() !in WEB_SCHEMES) {
+      // mailto:, tel: and the like are for whichever app handles them, not a browser or a tab
+      return Intent(Intent.ACTION_VIEW, uri)
+    }
     // Pinning the browser stops verified app links (X, YouTube...) from taking web links over
     val browser =
         if (Preferences.appLinksEnabled(context)) null
