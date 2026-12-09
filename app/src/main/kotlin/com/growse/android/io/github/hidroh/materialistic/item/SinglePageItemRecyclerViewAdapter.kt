@@ -78,6 +78,12 @@ class SinglePageItemRecyclerViewAdapter(
   private var colorOpacity = 100
   private var tapToCollapse = false
 
+  // A dragged row never swipes away: it springs back, and toggles if let go past the mark.
+  // Swiped away, ItemTouchHelper held it aside until the item animator went idle, so it could
+  // stay stuck there.
+  private var toggleOnRelease: RecyclerView.ViewHolder? = null
+
+  @SuppressLint("ClickableViewAccessibility") // watches for a cancel only; never consumes
   override fun attach(context: Context, recyclerView: RecyclerView) {
     super.attach(context, recyclerView)
     levelIndicatorWidth = getDimensionInDp(context, R.dimen.level_indicator_width)
@@ -107,11 +113,6 @@ class SinglePageItemRecyclerViewAdapter(
                 }
                 return super.getSwipeDirs(recyclerView, viewHolder)
               }
-
-              // A row never swipes away: it springs back, and toggles if let go past the mark.
-              // Swiped away, ItemTouchHelper held it aside until the item animator went idle,
-              // so it could stay stuck there.
-              private var toggleOnRelease: RecyclerView.ViewHolder? = null
 
               override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
 
@@ -159,6 +160,13 @@ class SinglePageItemRecyclerViewAdapter(
             },
         )
     itemTouchHelper!!.attachToRecyclerView(recyclerView)
+    // ItemTouchHelper ends a cancelled drag as it does a released one; a cancelled one, such as
+    // when the pager takes the gesture over, wasn't let go, so it doesn't toggle. This runs before
+    // the list passes the event on to ItemTouchHelper.
+    recyclerView.setOnTouchListener { _, event ->
+      if (event.actionMasked == MotionEvent.ACTION_CANCEL) toggleOnRelease = null
+      false
+    }
     recyclerView.addOnScrollListener(scrollListener)
   }
 
@@ -167,6 +175,8 @@ class SinglePageItemRecyclerViewAdapter(
     recyclerView.removeOnScrollListener(scrollListener)
     colors!!.recycle()
     itemTouchHelper!!.attachToRecyclerView(null)
+    recyclerView.setOnTouchListener(null)
+    toggleOnRelease = null
   }
 
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ToggleItemViewHolder {
