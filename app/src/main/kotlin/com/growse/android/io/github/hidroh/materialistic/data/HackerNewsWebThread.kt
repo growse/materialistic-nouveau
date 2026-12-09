@@ -71,6 +71,11 @@ constructor(
 
   private val mainHandler = Handler(Looper.getMainLooper())
 
+  // Read once, on EXECUTOR: the first call loads the WebView provider, too slow for the main thread
+  private val userAgent by lazy {
+    runCatching { WebSettings.getDefaultUserAgent(context) }.getOrNull()
+  }
+
   /**
    * Fetches story [storyId]'s comments, calling [callback] on the main thread with them by id, or
    * null to fall back to the API. Stops paging once [expected] comments have arrived or
@@ -82,7 +87,6 @@ constructor(
       budgetMillis: Long,
       callback: (Map<Long, Comment>?) -> Unit,
   ) {
-    val userAgent = runCatching { WebSettings.getDefaultUserAgent(context) }.getOrNull()
     EXECUTOR.execute {
       val result = runCatching { load(storyId, expected, budgetMillis, userAgent) }.getOrNull()
       mainHandler.post { callback(result) }
