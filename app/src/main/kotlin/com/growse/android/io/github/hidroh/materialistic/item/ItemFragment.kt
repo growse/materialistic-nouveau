@@ -246,11 +246,23 @@ class ItemFragment : LazyLoadFragment(), Scrollable, Navigable {
 
   /**
    * Fetches the whole thread, then shows it in one go rather than a row at a time, keeping the
-   * comment being read in place on a refresh. The current list stays up meanwhile.
+   * comment being read in place on a refresh. The current list stays up meanwhile. With no list up
+   * yet, a fetch that takes longer than [FIRST_SHOW_TIMEOUT_MILLIS] doesn't leave it blank: the
+   * thread shows as it stands, rows filling in as they bind, until the fetch lands.
    */
   private fun showWhenLoaded(item: Item) {
     val generation = ++prefetchGeneration
     swipeRefreshLayout.isRefreshing = true
+    if (recyclerView.adapter == null) {
+      recyclerView.postDelayed(
+          {
+            if (generation == prefetchGeneration && view != null && recyclerView.adapter == null) {
+              bindKidData()
+            }
+          },
+          FIRST_SHOW_TIMEOUT_MILLIS,
+      )
+    }
     prefetchKids(item) {
       if (generation != prefetchGeneration || view == null) {
         return@prefetchKids // superseded, or the view is gone
@@ -262,6 +274,7 @@ class ItemFragment : LazyLoadFragment(), Scrollable, Navigable {
       recyclerView.findFocus()?.clearFocus()
       val appBar = activity?.findViewById<AppBarLayout>(R.id.appbar)
       val headerShown = appBar != null && appBar.top == 0
+      adapterItems = null // any shown meanwhile were laid out before the thread was in
       bindKidData()
       anchor?.let { restoreAnchor(it) }
       if (headerShown) {
@@ -477,5 +490,7 @@ class ItemFragment : LazyLoadFragment(), Scrollable, Navigable {
     private const val PREFETCH_TIMEOUT_MILLIS = 5000L
     // the first page, plus any more that fit with HN's spacing between page requests
     private const val PAGE_BUDGET_MILLIS = 4000L
+    // how long a story's comments may stay blank waiting for the thread before they show anyway
+    private const val FIRST_SHOW_TIMEOUT_MILLIS = 2000L
   }
 }
