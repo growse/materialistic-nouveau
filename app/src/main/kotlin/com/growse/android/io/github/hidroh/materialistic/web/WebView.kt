@@ -15,10 +15,13 @@
  */
 package com.growse.android.io.github.hidroh.materialistic.web
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.text.TextUtils
 import android.util.AttributeSet
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -36,8 +39,70 @@ constructor(
   var mPendingUrl: String? = null
   var mPendingHtml: String? = null
 
+  private val scrollConsumed = IntArray(2)
+  private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+  private var downRawY = 0f
+  private var lastRawY = 0f
+  private var webViewY = 0f
+  private var offsetY = 0f
+  private var dragging = false
+
   init {
     super.setWebViewClient(mClient)
+    isNestedScrollingEnabled = true
+  }
+
+  /**
+   * Offers vertical drags to nested scrolling parents (the collapsing app bar) before scrolling web
+   * content, so this view can have a fixed height instead of sitting in a scroll view. A
+   * wrap_content WebView gets no real viewport height, which breaks pages sized with vh units.
+   */
+  @SuppressLint("ClickableViewAccessibility")
+  override fun onTouchEvent(ev: MotionEvent): Boolean {
+    if (!isNestedScrollingEnabled) {
+      return super.onTouchEvent(ev)
+    }
+    val event = MotionEvent.obtain(ev)
+    when (event.actionMasked) {
+      MotionEvent.ACTION_DOWN -> {
+        lastRawY = event.rawY
+        downRawY = lastRawY
+        webViewY = event.y
+        offsetY = 0f
+        dragging = false
+        startNestedScroll(SCROLL_AXIS_VERTICAL)
+      }
+      MotionEvent.ACTION_MOVE -> {
+        if (!dragging && Math.abs(event.rawY - downRawY) > touchSlop) {
+          dragging = true
+        }
+        if (dragging) {
+          // positive when content should move up, i.e. finger moving up
+          var dy = Math.round(lastRawY - event.rawY)
+          lastRawY -= dy
+          if (dispatchNestedPreScroll(0, dy, scrollConsumed, null)) {
+            dy -= scrollConsumed[1]
+          }
+          // feed web content only the part of the drag the parents did not consume
+          webViewY -= dy
+          offsetY = webViewY - event.y
+          event.offsetLocation(0f, offsetY)
+          val handled = super.onTouchEvent(event)
+          // past the page's edges, let parents (the app bar expanding at the top) take the rest
+          val unconsumed = if (dy != 0 && !canScrollVertically(dy)) dy else 0
+          dispatchNestedScroll(0, dy - unconsumed, 0, unconsumed, null)
+          event.recycle()
+          return handled
+        }
+        webViewY = event.y + offsetY
+      }
+      MotionEvent.ACTION_UP,
+      MotionEvent.ACTION_CANCEL -> stopNestedScroll()
+    }
+    event.offsetLocation(0f, offsetY)
+    val handled = super.onTouchEvent(event)
+    event.recycle()
+    return handled
   }
 
   override fun setWebViewClient(client: WebViewClient) {
@@ -61,12 +126,39 @@ constructor(
     reloadUrl(FILE)
   }
 
+  /**
+   * Loads [url] straight over what's showing. Unlike [reloadUrl], which loads a blank page first,
+   * the current page stays painted until the new one draws, so switching doesn't flash.
+   */
+  open fun swapUrl(url: String) {
+    if (progress < 100) {
+      stopLoading()
+    }
+    mPendingUrl = url // history is cleared once it has loaded, as after a reload
+    mPendingHtml = null
+    super.loadUrl(url)
+  }
+
+  /** [swapUrl] for [html], at the root the reload path also gives it. */
+  fun swapHtml(html: String) {
+    if (progress < 100) {
+      stopLoading()
+    }
+    mPendingUrl = FILE
+    mPendingHtml = null
+    loadDataWithBaseURL(FILE, html, "text/html", "UTF-8", FILE)
+  }
+
   internal class HistoryWebViewClient : WebViewClient() {
     private var mClient: WebViewClient? = null
 
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
       super.onPageStarted(view, url, favicon)
-      view.pageUp(true)
+      if (TextUtils.equals(url, BLANK)) {
+        view.pageUp(
+            true,
+        ) // only between pages: on a swap it jumped the old page before the new drew
+      }
       val webView = view as com.growse.android.io.github.hidroh.materialistic.web.WebView
       if (urlEquals(url, webView.mPendingUrl)) {
         view.visibility = VISIBLE
