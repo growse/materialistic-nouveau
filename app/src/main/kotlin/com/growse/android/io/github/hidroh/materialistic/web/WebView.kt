@@ -44,6 +44,23 @@ constructor(
     mClient.wrap(client)
   }
 
+  // Chromium sizes a wrap_content web view from the content height it reports after drawing.
+  // Measured near zero while a page loads, it can fail to draw at all, never report the height,
+  // and so never grow: clipped or blank text. Floor the height at minimumHeight, so there is
+  // always room to draw; taller content still wraps.
+  override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    val mode = MeasureSpec.getMode(heightMeasureSpec)
+    if (mode == MeasureSpec.EXACTLY || measuredHeight >= minimumHeight) {
+      return
+    }
+    val floor =
+        if (mode == MeasureSpec.AT_MOST)
+            minOf(minimumHeight, MeasureSpec.getSize(heightMeasureSpec))
+        else minimumHeight
+    setMeasuredDimension(measuredWidth, maxOf(measuredHeight, floor))
+  }
+
   override fun canGoBack(): Boolean {
     return TextUtils.isEmpty(mPendingUrl) && super.canGoBack()
   }

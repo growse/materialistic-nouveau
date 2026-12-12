@@ -400,6 +400,13 @@ class WebFragment : LazyLoadFragment(), Scrollable, BackInterceptor {
   }
 
   private fun setUpWebView() {
+    // keep the web view at least as tall as the page, see WebView.onMeasure
+    fragmentView.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+      if (webView.minimumHeight != v.height) {
+        val height = v.height
+        webView.post { webView.minimumHeight = height }
+      }
+    }
     webView.setBackgroundColor(Color.TRANSPARENT)
     webView.webViewClient =
         object : AdBlockWebViewClient(Preferences.adBlockEnabled(requireActivity())) {
