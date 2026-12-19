@@ -19,6 +19,7 @@ material = "1.14.0"
 okhttp = "5.5.1"
 readability4j = "1.0.8"
 jsoup = "1.24.1"
+desugar-jdk-libs = "2.1.5"
 preference = "1.2.1"
 recyclerview = "1.4.0"
 retrofit = "2.12.0"
@@ -47,6 +48,7 @@ material = { group = "com.google.android.material", name = "material", version.r
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 readability4j = { group = "net.dankito.readability4j", name = "readability4j", version.ref = "readability4j" }
 jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
+desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugar-jdk-libs" }
 okhttp-logging-interceptor = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
 okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver3", version.ref = "okhttp" }
 okhttp-tls = { group = "com.squareup.okhttp3", name = "okhttp-tls", version.ref = "okhttp" }
