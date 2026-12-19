@@ -38,6 +38,10 @@ android {
     buildConfigField("String", "RELEASE_NOTES_HTML", "\"${releaseNotesEscaped(versionCode!!)}\"")
   }
 
+  // jsoup's lambdas implement java.util.function types, which Android lacks before API 24; without
+  // this they fail to load on minSdk (NoClassDefFoundError on the first parse).
+  compileOptions { isCoreLibraryDesugaringEnabled = true }
+
   androidResources { localeFilters += setOf("en", "zh-rCN", "es") }
 
   buildFeatures { buildConfig = true }
@@ -128,6 +132,7 @@ android {
 kotlin { jvmToolchain(21) }
 
 dependencies {
+  coreLibraryDesugaring(libs.desugar.jdk.libs)
   implementation(libs.androidx.appcompat)
   implementation(libs.androidx.recyclerview)
   implementation(libs.androidx.cardview)
