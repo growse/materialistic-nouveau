@@ -45,8 +45,9 @@ abstract class LazyLoadFragment : BaseFragment() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     val args = requireArguments()
-    @Suppress("DEPRECATION")
-    retainInstance = args.getBoolean(EXTRA_RETAIN_INSTANCE, false)
+    // Hilt @AndroidEntryPoint fragments must not be retained across configuration changes
+    // because Hilt_BaseFragment.onAttach() throws IllegalStateException when re-attached
+    // to a new Context.
     newInstance = true
     if (savedInstanceState != null) {
       eagerLoad = savedInstanceState.getBoolean(STATE_EAGER_LOAD)
